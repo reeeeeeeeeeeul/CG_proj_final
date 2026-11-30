@@ -1,1 +1,205 @@
-//하기싫다
+// =====================================================================
+//  동물병원 1인칭 워크스루 (OpenGL 3.3 core / GLFW / GLEW / GLM)
+//
+//  파일 구성
+//    main.cpp        : 윈도우 생성(전체화면), 입력 콜백, 메인 루프
+//    Model.*         : OBJ/MTL 로딩, VAO/VBO, 그리기
+//    Texture.*       : 이미지 → 텍스처
+//    Shader.*        : GLSL 파일 컴파일/링크, uniform 설정
+//    shader/phong.*  : Phong 조명 셰이더
+//    Lighting.*      : 점광원 배치
+//    Camera.*        : 1인칭 카메라 이동 / 시점
+//    Collision.*     : 벽·가구 충돌 검사
+//    Screenshot.*    : 화면 저장 (P 키)
+//    Utils.*         : 경로/문자열 보조 함수
+//
+//  조작:  W/A/S/D 이동 | 마우스 시점 | Shift 달리기
+//         F 비행모드 토글 (Space/Ctrl 상승/하강, 충돌 무시)
+//         마우스 휠 줌 | P 스크린샷 | ESC 종료
+// =====================================================================
+#include "GLHeaders.h"
+#include "Model.h"
+#include "Shader.h"
+#include "Camera.h"
+#include "Collision.h"
+#include "Lighting.h"
+#include "Screenshot.h"
+#include "Utils.h"
+
+#include <iostream>
+#include <string>
+#include <algorithm>
+#include <cstdlib>
+
+// ---------------------------------------------------------------------
+//  전역 상태 (콜백에서 사용)
+// ---------------------------------------------------------------------
+Camera camera;
+int winW = 1280, winH = 720;
+bool firstMouse = true;
+double lastX = 0, lastY = 0;
+bool screenshotRequested = false;
+
+// ---------------------------------------------------------------------
+//  콜백
+// ---------------------------------------------------------------------
+void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
+    if (action != GLFW_PRESS) return;
+    switch (key) {
+    case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
+    case GLFW_KEY_F:      camera.ToggleFlyMode(); break;
+    case GLFW_KEY_P:      screenshotRequested = true; break;
+    }
+}
+
+void CursorPosCallback(GLFWwindow*, double x, double y) {
+    if (firstMouse) { lastX = x; lastY = y; firstMouse = false; }
+    camera.OnMouseMove((float)(x - lastX), (float)(lastY - y));
+    lastX = x;
+    lastY = y;
+}
+
+void ScrollCallback(GLFWwindow*, double, double yoff) {
+    camera.OnScroll((float)yoff);
+}
+
+void FramebufferSizeCallback(GLFWwindow*, int w, int h) {
+    winW = w;
+    winH = h;
+    glViewport(0, 0, w, h);
+}
+
+// ---------------------------------------------------------------------
+//  전체화면 윈도우 생성
+// ---------------------------------------------------------------------
+GLFWwindow* CreateFullscreenWindow(const char* title) {
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_SAMPLES, 4);   // 안티에일리어싱
+
+    GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+    const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+    glfwWindowHint(GLFW_RED_BITS, mode->redBits);
+    glfwWindowHint(GLFW_GREEN_BITS, mode->greenBits);
+    glfwWindowHint(GLFW_BLUE_BITS, mode->blueBits);
+    glfwWindowHint(GLFW_REFRESH_RATE, mode->refreshRate);
+    return glfwCreateWindow(mode->width, mode->height, title, monitor, nullptr);
+}
+
+// ---------------------------------------------------------------------
+//  main
+// ---------------------------------------------------------------------
+int main(int argc, char** argv) {
+    SetConsoleOutputCP(CP_UTF8);
+
+    // --shot 파일.bmp [x z yaw] : 한 프레임을 저장하고 종료 (확인용)
+    std::string autoShot;
+    if (argc >= 3 && std::string(argv[1]) == "--shot") {
+        autoShot = argv[2];
+        if (argc >= 6) {
+            camera.position.x = (float)atof(argv[3]);
+            camera.position.z = (float)atof(argv[4]);
+            camera.yaw = (float)atof(argv[5]);
+        }
+    }
+
+    // 리소스 경로 찾기
+    std::string objPath = FindAsset("resorce/background.obj");
+    std::string vertPath = FindAsset("shader/phong.vert");
+    std::string fragPath = FindAsset("shader/phong.frag");
+    if (objPath.empty() || vertPath.empty() || fragPath.empty()) {
+        std::cerr << "resorce/background.obj 또는 shader/phong.* 를 찾을 수 없습니다.\n";
+        return -1;
+    }
+
+    //--- GLFW 초기화 + 전체화면 윈도우
+    if (!glfwInit()) return -1;
+    GLFWwindow* window = CreateFullscreenWindow("Animal Hospital");
+    if (!window) { glfwTerminate(); return -1; }
+    glfwMakeContextCurrent(window);
+    glfwSwapInterval(1);
+
+    //--- GLEW 초기화
+    glewExperimental = GL_TRUE;
+    if (glewInit() != GLEW_OK) { std::cerr << "GLEW 초기화 실패\n"; return -1; }
+
+    glfwGetFramebufferSize(window, &winW, &winH);
+    glViewport(0, 0, winW, winH);
+
+    //--- 콜백 등록 + 마우스 커서 숨기기
+    glfwSetKeyCallback(window, KeyCallback);
+    glfwSetCursorPosCallback(window, CursorPosCallback);
+    glfwSetScrollCallback(window, ScrollCallback);
+    glfwSetFramebufferSizeCallback(window, FramebufferSizeCallback);
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+    if (glfwRawMouseMotionSupported()) glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+
+    //--- 모델 / 충돌 / 셰이더 / 조명
+    Model model;
+    if (!model.Load(objPath)) { std::cerr << "OBJ 로딩 실패\n"; return -1; }
+    model.Upload();
+
+    CollisionWorld world;
+    world.Build(model.triangles, model.boundsMin, model.boundsMax, camera.floorY);
+    camera.position.y = camera.floorY + camera.eyeHeight;
+
+    Shader shader;
+    if (!shader.Load(vertPath, fragPath)) return -1;
+    shader.Use();
+    shader.SetInt("tex0", 0);
+    shader.SetMat4("model", glm::mat4(1.0f));
+    SetupLights(shader, model.boundsMin, model.boundsMax);
+
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_MULTISAMPLE);
+    glDisable(GL_CULL_FACE);   // 벽이 한 장짜리 면이라 양면 모두 그린다
+
+    std::cout << "\n조작: WASD 이동 | 마우스 시점 | Shift 달리기 | F 비행모드(Space/Ctrl 상하)"
+                 " | 휠 줌 | P 스크린샷 | ESC 종료\n";
+
+    //--- 메인 루프
+    double lastTime = glfwGetTime();
+    int frame = 0;
+    while (!glfwWindowShouldClose(window)) {
+        double now = glfwGetTime();
+        float dt = (float)std::min(now - lastTime, 0.1);
+        lastTime = now;
+
+        camera.Update(window, dt, &world);
+
+        glClearColor(0.55f, 0.70f, 0.85f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        shader.Use();
+        shader.SetMat4("view", camera.ViewMatrix());
+        shader.SetMat4("projection", camera.ProjectionMatrix((float)winW / std::max(winH, 1)));
+        shader.SetVec3("viewPos", camera.position);
+
+        // 불투명 → 반투명(유리) 순서로 그린다
+        model.Draw(shader, false);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        model.Draw(shader, true);
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
+
+        ++frame;
+        if (screenshotRequested) {
+            screenshotRequested = false;
+            SaveScreenshot("screenshot_" + std::to_string((long long)(now * 1000)) + ".bmp", winW, winH);
+        }
+        if (!autoShot.empty() && frame == 5) {
+            SaveScreenshot(autoShot, winW, winH);
+            glfwSetWindowShouldClose(window, GLFW_TRUE);
+        }
+
+        glfwSwapBuffers(window);
+        glfwPollEvents();
+    }
+
+    glfwDestroyWindow(window);
+    glfwTerminate();
+    return 0;
+}

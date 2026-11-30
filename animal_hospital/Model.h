@@ -1,0 +1,51 @@
+// =====================================================================
+//  Model.h : OBJ + MTL 모델 로딩 / GPU 업로드 / 그리기
+// =====================================================================
+#pragma once
+#include "GLHeaders.h"
+#include "Shader.h"
+#include <string>
+#include <vector>
+
+struct Material {
+    std::string name;
+    glm::vec3 Kd{ 0.8f }, Ks{ 0.5f };
+    float Ns = 32.0f;       // 반사 지수
+    float d = 1.0f;         // 불투명도 (1 = 불투명)
+    std::string mapKd;      // 텍스처 경로
+    GLuint tex = 0;
+};
+
+struct Vertex {
+    glm::vec3 pos, nor;
+    glm::vec2 uv;
+};
+
+// 같은 재질을 쓰는 삼각형들을 묶어서 한 번에 그린다
+struct DrawBatch {
+    int mat = -1;           // -1 = 기본 재질
+    std::vector<Vertex> verts;
+    GLuint vao = 0, vbo = 0;
+    GLsizei count = 0;
+};
+
+struct Triangle {
+    glm::vec3 a, b, c;
+};
+
+class Model {
+public:
+    std::vector<Material> materials;
+    std::vector<DrawBatch> batches;
+    std::vector<Triangle> triangles;    // 충돌 검사용
+    glm::vec3 boundsMin{ 1e9f }, boundsMax{ -1e9f };
+
+    bool Load(const std::string& objPath);
+    void Upload();                       // VAO/VBO 생성 + 텍스처 로딩
+    // transparentPass = false : 불투명 재질만, true : 반투명 재질만
+    void Draw(const Shader& shader, bool transparentPass) const;
+
+private:
+    void LoadMTL(const std::string& path);
+    int FindMaterial(const std::string& name) const;
+};

@@ -1,0 +1,10 @@
+// =====================================================================
+//  Texture.h : 이미지 파일 → OpenGL 텍스처
+//  stb_image.h 가 프로젝트 폴더에 있으면 사용, 없으면 Windows WIC 로 읽는다.
+// =====================================================================
+#pragma once
+#include "GLHeaders.h"
+#include <string>
+
+// 실패하면 0 반환
+GLuint LoadTexture(const std::string& path);
