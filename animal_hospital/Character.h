@@ -1,6 +1,7 @@
 // =====================================================================
-//  Character.h : 정문으로 들어와 접수 창 앞까지 걸어오는 캐릭터
-//  resorce/character1~5.obj 중 하나를 무작위로 골라 불러온다.
+//  Character.h : 정문으로 들어와 접수 창 앞까지 걸어오는 손님
+//  resorce/character1~5.obj 를 모두 불러 두고, 손님이 올 때마다 하나를 무작위로 고른다.
+//  Leave() 를 부르면 왔던 길로 돌아 나가고, 잠시 뒤 다른 손님이 들어온다.
 // =====================================================================
 #pragma once
 #include "GLHeaders.h"
@@ -10,17 +11,27 @@
 
 class Character {
 public:
-    // 캐릭터 하나를 무작위로 골라 로딩 + 업로드. 실패하면 false
+    // 캐릭터 모델을 모두 로딩 + 업로드하고 첫 손님을 들여보낸다. 실패하면 false
     bool Create();
-    void Update(float dt);
+    // 새 손님이 막 들어오기 시작한 프레임에 true 를 돌려준다
+    bool Update(float dt);
     void Draw(const Shader& shader);
 
+    // 밖으로 나가게 한다. 이미 나가는 중이거나 아무도 없으면 false
+    bool Leave();
+
 private:
-    Model model_;
-    std::vector<glm::vec3> path_;   // 걸어갈 지점들 (바닥 위 x, z)
+    enum class State { Entering, Waiting, Leaving, Gone };
+
+    void Spawn();                   // 무작위 손님을 정문에 세운다
+
+    std::vector<Model> models_;     // character1 ~ character5
+    int current_ = -1;              // 지금 손님의 models_ index
+    State state_ = State::Gone;
+    std::vector<glm::vec3> path_;   // 지금 걸어가는 지점들 (바닥 위 x, z)
     int next_ = 1;                  // 다음에 향할 path_ 의 index
     glm::vec3 position_{ 0 };
     float angle_ = 0.0f;            // y축 회전 (도)
     float walkTime_ = 0.0f;         // 걷기 흔들림용 시간
-    bool arrived_ = false;
+    float goneTime_ = 0.0f;         // 나간 뒤 지난 시간
 };

@@ -13,11 +13,12 @@
 //    Collision.*     : 벽·가구 충돌 검사
 //    Outline.*       : 아웃라인 후처리 (shader/outline.*)
 //    Door.*          : 문 여닫기 (E 키)
-//    Character.*     : 정문에서 접수 창까지 걸어오는 캐릭터 (무작위 1명)
+//    Character.*     : 정문에서 접수 창까지 걸어오는 손님 (무작위, 나가면 다음 손님)
+//    Shutter.*       : 접수 창 셔터 + 접수실 안 버튼 (E 키)
 //    Screenshot.*    : 화면 저장 (P 키)
 //    Utils.*         : 경로/문자열 보조 함수
 //
-//  조작:  W/A/S/D 이동 | 마우스 시점 | Shift 달리기 | E 문 여닫기
+//  조작:  W/A/S/D 이동 | 마우스 시점 | Shift 달리기 | E 문 여닫기·버튼
 //         F 비행모드 토글 (Space/Ctrl 상승/하강, 충돌 무시)
 //         마우스 휠 줌 | P 스크린샷 | ESC 종료
 // =====================================================================
@@ -29,6 +30,7 @@
 #include "Collision.h"
 #include "Door.h"
 #include "Character.h"
+#include "Shutter.h"
 #include "Lighting.h"
 #include "Outline.h"
 #include "Screenshot.h"
@@ -53,6 +55,9 @@ extern "C" {
 // ---------------------------------------------------------------------
 Camera camera;
 DoorSystem doors;
+Character character;
+bool hasCharacter = false;
+Shutter shutter;
 int winW = 1280, winH = 720;
 bool firstMouse = true;
 double lastX = 0, lastY = 0;
@@ -65,7 +70,14 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     if (action != GLFW_PRESS) return;
     switch (key) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
-    case GLFW_KEY_E:      doors.Toggle(camera); break;
+    case GLFW_KEY_E:
+        // 접수실 안에서 버튼을 바라보면 버튼, 아니면 문
+        if (shutter.ButtonInReach(camera)) {
+            std::cout << "[버튼] 눌림\n";
+            if (hasCharacter && shutter.Close()) character.Leave();
+        }
+        else doors.Toggle(camera);
+        break;
     case GLFW_KEY_F:      camera.ToggleFlyMode(); break;
     case GLFW_KEY_P:      screenshotRequested = true; break;
     }
@@ -181,14 +193,14 @@ int main(int argc, char** argv) {
     Outline outline;
     if (!outline.Create()) return -1;
 
-    Character character;
-    bool hasCharacter = character.Create();
+    hasCharacter = character.Create();
+    shutter.Create();
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_MULTISAMPLE);
     glDisable(GL_CULL_FACE);   // 벽이 한 장짜리 면이라 양면 모두 그린다
 
-    std::cout << "\n조작: WASD 이동 | 마우스 시점 | Shift 달리기 | E 문 여닫기 | F 비행모드(Space/Ctrl 상하)"
+    std::cout << "\n조작: WASD 이동 | 마우스 시점 | Shift 달리기 | E 문 여닫기·버튼 | F 비행모드(Space/Ctrl 상하)"
                  " | 휠 줌 | P 스크린샷 | ESC 종료\n";
 
     //--- 메인 루프
@@ -210,7 +222,9 @@ int main(int argc, char** argv) {
 
         camera.Update(window, dt, &world);
         doors.Update(dt, model, world, camera);
-        if (hasCharacter) character.Update(dt);
+        // 새 손님이 들어오기 시작하면 셔터를 다시 올린다
+        if (hasCharacter && character.Update(dt)) shutter.Open();
+        shutter.Update(dt);
 
         outline.Begin(winW, winH, glm::vec3(0.55f, 0.70f, 0.85f));
 
@@ -218,12 +232,15 @@ int main(int argc, char** argv) {
         shader.SetMat4("view", camera.ViewMatrix());
         shader.SetMat4("projection", camera.ProjectionMatrix((float)winW / std::max(winH, 1)));
         shader.SetVec3("viewPos", camera.position);
+        lighting.SetDark(shutter.IsDown());       // 셔터를 내리는 순간 조명이 꺼진다
+        lighting.Update(shader);
 
         // 불투명 → 반투명(유리) 순서로 그린다
         room.Draw(shader);
         lighting.Draw(shader);
         model.Draw(shader, false);
         if (hasCharacter) character.Draw(shader);
+        shutter.Draw(shader);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);

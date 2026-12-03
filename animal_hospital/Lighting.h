@@ -11,7 +11,14 @@ public:
     void Create(const Shader& shader, float ceilingY);
     void Draw(const Shader& shader) const;
 
+    // true 면 조명을 어둡게 (셔터가 닫혔을 때)
+    void SetDark(bool dark) { dark_ = dark; }
+    // 셰이더에 지금 밝기의 조명 색을 보낸다 (shader.Use() 뒤에 호출)
+    void Update(const Shader& shader);
+
 private:
+    bool dark_ = false;
+    float brightness_ = 1.0f;        // 1 = 켜짐, 0 = 어두움
     GLuint vao_ = 0, vbo_ = 0;       // 앞쪽 절반 : 테두리, 뒤쪽 절반 : 발광면
     GLsizei half_ = 0;
 };
