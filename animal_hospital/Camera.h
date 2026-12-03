@@ -16,7 +16,7 @@ public:
 
     // 모델 단위 약 6.5 = 1m
     float floorY = 0.0f;
-    float eyeHeight = 6.7f;       // 바닥에서 눈까지
+    float eyeHeight = 7.8f;       // 바닥에서 눈까지 (약 1.2m)
     float radius = 1.2f;          // 몸 반지름
     float walkSpeed = 11.0f;
     float runSpeed = 22.0f;
