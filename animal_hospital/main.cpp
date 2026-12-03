@@ -15,6 +15,7 @@
 //    Door.*          : 문 여닫기 (E 키)
 //    Character.*     : 정문에서 접수 창까지 걸어오는 손님 (무작위, 나가면 다음 손님)
 //    Shutter.*       : 접수 창 셔터 + 접수실 안 버튼 (E 키)
+//    Platform.*      : 접수 창 앞 발판 (손님이 뛰어올라 선다)
 //    Screenshot.*    : 화면 저장 (P 키)
 //    Utils.*         : 경로/문자열 보조 함수
 //
@@ -31,6 +32,7 @@
 #include "Door.h"
 #include "Character.h"
 #include "Shutter.h"
+#include "Platform.h"
 #include "Lighting.h"
 #include "Outline.h"
 #include "Screenshot.h"
@@ -198,6 +200,8 @@ int main(int argc, char** argv) {
 
     hasCharacter = character.Create();
     shutter.Create();
+    Platform platform;
+    platform.Create(world);
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_MULTISAMPLE);
@@ -235,8 +239,8 @@ int main(int argc, char** argv) {
         shader.SetMat4("view", camera.ViewMatrix());
         shader.SetMat4("projection", camera.ProjectionMatrix((float)winW / std::max(winH, 1)));
         shader.SetVec3("viewPos", camera.position);
-        lighting.SetDark(shutter.IsDown());       // 셔터를 내리는 순간 조명이 꺼진다
-        lighting.Update(shader);
+        lighting.SetAlarm(shutter.IsDown());      // 셔터를 내리는 순간 붉은 경광등으로 바뀐다
+        lighting.Update(shader, dt);
 
         // 불투명 → 반투명(유리) 순서로 그린다
         room.Draw(shader);
@@ -244,6 +248,7 @@ int main(int argc, char** argv) {
         model.Draw(shader, false);
         if (hasCharacter) character.Draw(shader);
         shutter.Draw(shader);
+        platform.Draw(shader);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);

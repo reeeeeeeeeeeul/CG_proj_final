@@ -1,5 +1,5 @@
 // =====================================================================
-//  Character.h : 정문으로 들어와 접수 창 앞까지 걸어오는 손님
+//  Character.h : 정문으로 들어와 접수 창 앞 발판에 뛰어오르는 손님
 //  resorce/character1~5.obj 를 모두 불러 두고, 손님이 올 때마다 하나를 무작위로 고른다.
 //  Leave() 를 부르면 왔던 길로 돌아 나가고, 잠시 뒤 다른 손님이 들어온다.
 // =====================================================================
@@ -28,10 +28,11 @@ private:
     std::vector<Model> models_;     // character1 ~ character5
     int current_ = -1;              // 지금 손님의 models_ index
     State state_ = State::Gone;
-    std::vector<glm::vec3> path_;   // 지금 걸어가는 지점들 (바닥 위 x, z)
+    std::vector<glm::vec3> path_;   // 지금 걸어가는 지점들 (높이가 다른 지점 사이는 점프)
     int next_ = 1;                  // 다음에 향할 path_ 의 index
     glm::vec3 position_{ 0 };
     float angle_ = 0.0f;            // y축 회전 (도)
     float walkTime_ = 0.0f;         // 걷기 흔들림용 시간
+    float jumpTime_ = 0.0f;         // 점프를 시작한 뒤 지난 시간
     float goneTime_ = 0.0f;         // 나간 뒤 지난 시간
 };

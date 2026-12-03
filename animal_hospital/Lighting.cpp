@@ -2,6 +2,7 @@
 #include "Model.h"      // Vertex
 #include "Room.h"
 #include <vector>
+#include <cmath>
 
 // 패널을 놓을 천장 격자 칸 (기준 칸에서 x, z 방향으로 몇 칸인지). 최대 16개 (phong.frag 의 MAX_LIGHTS)
 static const glm::ivec2 PANELS[] = {
@@ -12,10 +13,15 @@ static const glm::ivec2 PANELS[] = {
     { 6, 3 }, { 6, -3 },                                       // 오른쪽 병실
 };
 
-// 조명 색 (켜졌을 때 / 어두울 때)
-static const glm::vec3 LIGHT_ON(0.34f, 0.34f, 0.33f), LIGHT_DARK(0.004f, 0.004f, 0.006f);
-static const glm::vec3 AMBIENT_ON(0.22f, 0.22f, 0.24f), AMBIENT_DARK(0.010f, 0.010f, 0.015f);
-static const glm::vec3 PANEL_ON(1.0f, 1.0f, 0.98f), PANEL_DARK(0.07f, 0.075f, 0.085f);   // 발광면 색
+// 평소 조명 색
+static const glm::vec3 LIGHT_ON(0.34f, 0.34f, 0.33f), AMBIENT_ON(0.22f, 0.22f, 0.24f);
+static const glm::vec3 PANEL_ON(1.0f, 1.0f, 0.98f), FRAME_ON(0.50f, 0.51f, 0.53f);       // 발광면, 테두리
+
+// 경보 조명 색 (가장 어두울 때 / 가장 밝을 때)
+static const glm::vec3 LIGHT_LOW(0.030f, 0.002f, 0.002f), LIGHT_HIGH(0.55f, 0.030f, 0.025f);
+static const glm::vec3 AMBIENT_LOW(0.035f, 0.008f, 0.010f), AMBIENT_HIGH(0.16f, 0.018f, 0.020f);
+static const glm::vec3 PANEL_LOW(0.22f, 0.01f, 0.01f), PANEL_HIGH(1.0f, 0.10f, 0.07f);
+static const float ALARM_PERIOD = 0.9f;      // 한 번 깜빡이는 시간(초). 눈에 부담이 없게 초당 3번보다 느리게 둔다
 
 // 아래를 향한 정사각형 추가
 static void AddSquare(std::vector<Vertex>& out, const glm::vec3& c, float h) {
@@ -56,10 +62,21 @@ void Lighting::Create(const Shader& shader, float ceilingY) {
     shader.SetVec3("ambientColor", AMBIENT_ON);
 }
 
-void Lighting::Update(const Shader& shader) {
-    brightness_ = dark_ ? 0.0f : 1.0f;      // 스위치처럼 한 번에 바뀐다
-    shader.SetVec3("lightColor", glm::mix(LIGHT_DARK, LIGHT_ON, brightness_));
-    shader.SetVec3("ambientColor", glm::mix(AMBIENT_DARK, AMBIENT_ON, brightness_));
+void Lighting::Update(const Shader& shader, float dt) {
+    glm::vec3 light = LIGHT_ON, ambient = AMBIENT_ON;
+    panelColor_ = PANEL_ON;
+    frameColor_ = FRAME_ON;
+    if (alarm_) {
+        alarmTime_ += dt;
+        float glow = 0.5f - 0.5f * std::cos(alarmTime_ / ALARM_PERIOD * glm::two_pi<float>());   // 0 ~ 1 반복
+        light = glm::mix(LIGHT_LOW, LIGHT_HIGH, glow);
+        ambient = glm::mix(AMBIENT_LOW, AMBIENT_HIGH, glow);
+        panelColor_ = glm::mix(PANEL_LOW, PANEL_HIGH, glow);
+        frameColor_ = panelColor_ * 0.3f;
+    }
+    else alarmTime_ = 0.0f;
+    shader.SetVec3("lightColor", light);
+    shader.SetVec3("ambientColor", ambient);
 }
 
 void Lighting::Draw(const Shader& shader) const {
@@ -68,9 +85,9 @@ void Lighting::Draw(const Shader& shader) const {
     shader.SetFloat("alpha", 1.0f);
     shader.SetInt("emissive", 1);      // 조명 계산 없이 색 그대로 출력
     glBindVertexArray(vao_);
-    shader.SetVec3("Kd", glm::vec3(0.50f, 0.51f, 0.53f) * glm::mix(0.12f, 1.0f, brightness_));   // 테두리
+    shader.SetVec3("Kd", frameColor_);      // 테두리
     glDrawArrays(GL_TRIANGLES, 0, half_);
-    shader.SetVec3("Kd", glm::mix(PANEL_DARK, PANEL_ON, brightness_));   // 발광면 (꺼지면 회색)
+    shader.SetVec3("Kd", panelColor_);      // 발광면
     glDrawArrays(GL_TRIANGLES, half_, half_);
     glBindVertexArray(0);
     shader.SetInt("emissive", 0);

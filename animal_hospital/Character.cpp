@@ -1,4 +1,5 @@
 #include "Character.h"
+#include "Platform.h"
 #include "Utils.h"
 #include <iostream>
 #include <string>
@@ -10,14 +11,17 @@ static const int   CHARACTER_COUNT = 5;          // resorce/character1.obj ~ cha
 static const float SCALE = 2.2f;                 // 모델이 작아서 키워서 그린다 (키 약 5~6 = 0.8~0.9m)
 static const float WALK_SPEED = 6.0f;            // 초당 이동 거리
 static const float TURN_SPEED = 240.0f;          // 초당 회전 각도
+static const float JUMP_TIME = 0.9f;             // 점프에 걸리는 시간 (초)
+static const float JUMP_HEIGHT = 4.5f;           // 점프 높이
 static const float NEXT_DELAY = 1.5f;            // 손님이 나간 뒤 다음 손님이 들어오기까지 (초)
 static const GLuint OUTLINE_ID = 1000;           // 아웃라인용 물체 번호 (건물 물체들과 겹치지 않게)
 
-// 정문(뒤쪽 벽 가운데) → 의자 사이 통로 → 접수 창 앞
+// 정문(뒤쪽 벽 가운데) → 의자 사이 통로 → 발판 앞 → (점프) 발판 위
 static const glm::vec3 ENTER_PATH[] = {
     { 0.0f, 0.0f, -19.0f },
     { 0.0f, 0.0f, -46.0f },
-    { -5.5f, 0.0f, -57.0f },
+    { -0.6f, 0.0f, -57.0f },
+    { -5.9f, Platform::HEIGHT, -57.0f },
 };
 static const int ENTER_COUNT = sizeof(ENTER_PATH) / sizeof(ENTER_PATH[0]);
 static const glm::vec3 EXIT_POINT(0.0f, 0.0f, -15.0f);     // 정문 바깥 (여기에 닿으면 사라진다)
@@ -49,6 +53,7 @@ void Character::Spawn() {
 
     path_.assign(ENTER_PATH, ENTER_PATH + ENTER_COUNT);
     next_ = 1;
+    jumpTime_ = 0.0f;
     position_ = path_[0];
     angle_ = 180.0f;            // 모델의 앞(+z)이 건물 안쪽(-z)을 보게
     walkTime_ = 0.0f;
@@ -65,6 +70,7 @@ bool Character::Leave() {
     for (int i = passed - 1; i >= 0; --i) path_.push_back(ENTER_PATH[i]);
     path_.push_back(EXIT_POINT);
     next_ = 1;
+    jumpTime_ = 0.0f;
     state_ = State::Leaving;
     std::cout << "[손님] 퇴장\n";
     return true;
@@ -81,19 +87,34 @@ bool Character::Update(float dt) {
     float targetAngle = angle_;
     if (state_ == State::Waiting) targetAngle = -90.0f;          // 창(-x 쪽)을 바라본다
     else {
-        glm::vec3 to = path_[next_] - position_;
+        glm::vec3 from = path_[next_ - 1], goal = path_[next_];
+        glm::vec3 to = goal - position_;
         float dist = glm::length(to);
         float step = WALK_SPEED * dt;
-        if (dist > 1e-4f) targetAngle = glm::degrees(atan2(to.x, to.z));   // +z 를 to 방향으로 돌리는 각도
-        if (dist <= step) {
-            position_ = path_[next_];
+        bool arrived = dist <= step;
+        if (glm::length(glm::vec2(to.x, to.z)) > 1e-3f) targetAngle = glm::degrees(atan2(to.x, to.z));   // +z 를 to 방향으로 돌리는 각도
+        if (from.y != goal.y) {
+            // 점프 : 발판 모서리에 걸리지 않게, 올라갈 때는 먼저 솟고 내려갈 때는 먼저 앞으로 나간다
+            jumpTime_ += dt;
+            float t = glm::min(jumpTime_ / JUMP_TIME, 1.0f);
+            float forward = goal.y > from.y ? glm::smoothstep(0.25f, 1.0f, t) : 1.0f - glm::smoothstep(0.25f, 1.0f, 1.0f - t);
+            position_ = glm::mix(from, goal, forward);
+            position_.y = glm::mix(from.y, goal.y, t) + JUMP_HEIGHT * 4.0f * t * (1.0f - t);
+            arrived = t >= 1.0f;
+            walkTime_ = 0.0f;
+        }
+        else {
+            if (!arrived) position_ += to / dist * step;
+            walkTime_ += dt;
+        }
+        if (arrived) {
+            position_ = goal;
+            jumpTime_ = 0.0f;
             if (++next_ >= (int)path_.size()) {
                 if (state_ == State::Entering) state_ = State::Waiting;
                 else { state_ = State::Gone; goneTime_ = 0.0f; }
             }
         }
-        else position_ += to / dist * step;
-        walkTime_ += dt;
     }
 
     // 목표 각도로 천천히 회전 (-180 ~ 180 사이 차이로 가장 짧게 돈다)
