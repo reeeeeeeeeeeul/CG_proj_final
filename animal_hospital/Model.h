@@ -19,6 +19,7 @@ struct Material {
 struct Vertex {
     glm::vec3 pos, nor;
     glm::vec2 uv;
+    GLuint id = 0;          // 물체 번호 (아웃라인용, 0 = 건물)
 };
 
 // 같은 재질을 쓰는 삼각형들을 묶어서 한 번에 그린다

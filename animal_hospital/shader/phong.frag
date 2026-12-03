@@ -3,8 +3,10 @@
 in vec3 FragPos;
 in vec3 Normal;
 in vec2 TexCoord;
+flat in uint ObjectId;
 layout (location = 0) out vec4 FragColor;
 layout (location = 1) out vec4 FragNormal;      // 아웃라인 검출용
+layout (location = 2) out uint FragId;          // 아웃라인 검출용 물체 번호
 
 #define MAX_LIGHTS 16
 uniform int   numLights;
@@ -27,6 +29,7 @@ void main() {
     vec3 facing = normalize(Normal);
     if (dot(facing, viewPos - FragPos) < 0.0) facing = -facing;
     FragNormal = vec4(facing, 1.0);
+    FragId = ObjectId;
 
     if (emissive) { FragColor = vec4(Kd, 1.0); return; }
 

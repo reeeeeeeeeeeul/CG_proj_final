@@ -4,8 +4,9 @@
 #include <iostream>
 
 static const int SAMPLES = 4;
-static const float LINE_WIDTH = 1.0f;                     // 1080p 기준 선 굵기
-static const glm::vec3 LINE_COLOR(0.08f, 0.07f, 0.09f);
+static const float OUTER_WIDTH = 4.0f;                    // 바깥선 굵기 (1080p 픽셀, 최대 4)
+static const glm::vec3 OUTER_COLOR(0.08f, 0.07f, 0.09f);
+static const float INNER_SHADE = 0.45f;                   // 안쪽선 = 물체 색 x 이 값 (작을수록 어둡다)
 
 bool Outline::Create() {
     glGenVertexArrays(1, &vao_);
@@ -13,24 +14,29 @@ bool Outline::Create() {
     glGenFramebuffers(1, &fbo_);
     glGenRenderbuffers(1, &msColor_);
     glGenRenderbuffers(1, &msNormal_);
+    glGenRenderbuffers(1, &msId_);
     glGenRenderbuffers(1, &msDepth_);
     glGenTextures(1, &colorTex_);
     glGenTextures(1, &normalTex_);
+    glGenTextures(1, &idTex_);
     glGenTextures(1, &depthTex_);
 
     if (!shader_.Load(FindAsset("shader/outline.vert"), FindAsset("shader/outline.frag"))) return false;
     shader_.Use();
     shader_.SetInt("colorTex", 0);
     shader_.SetInt("normalTex", 1);
-    shader_.SetInt("depthTex", 2);
-    shader_.SetVec3("lineColor", LINE_COLOR);
+    shader_.SetInt("idTex", 2);
+    shader_.SetInt("depthTex", 3);
+    shader_.SetFloat("outerWidth", OUTER_WIDTH);
+    shader_.SetVec3("outerColor", OUTER_COLOR);
+    shader_.SetFloat("innerShade", INNER_SHADE);
     return true;
 }
 
 void Outline::Resize(int w, int h) {
     w_ = w;
     h_ = h;
-    const GLenum attachments[2] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1 };
+    const GLenum attachments[3] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2 };
 
     // 멀티샘플 프레임버퍼 (장면을 그리는 곳)
     auto buffer = [&](GLuint rb, GLenum format, GLenum attachment) {
@@ -41,8 +47,9 @@ void Outline::Resize(int w, int h) {
     glBindFramebuffer(GL_FRAMEBUFFER, msFbo_);
     buffer(msColor_, GL_RGBA8, GL_COLOR_ATTACHMENT0);
     buffer(msNormal_, GL_RGBA16F, GL_COLOR_ATTACHMENT1);
+    buffer(msId_, GL_R16UI, GL_COLOR_ATTACHMENT2);        // 정수라서 복사할 때 번호가 섞이지 않는다
     buffer(msDepth_, GL_DEPTH_COMPONENT24, GL_DEPTH_ATTACHMENT);
-    glDrawBuffers(2, attachments);
+    glDrawBuffers(3, attachments);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         std::cerr << "[아웃라인] 멀티샘플 프레임버퍼 오류\n";
 
@@ -60,23 +67,34 @@ void Outline::Resize(int w, int h) {
     glActiveTexture(GL_TEXTURE0);
     texture(colorTex_, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, GL_COLOR_ATTACHMENT0);
     texture(normalTex_, GL_RGBA16F, GL_RGBA, GL_FLOAT, GL_COLOR_ATTACHMENT1);
+    texture(idTex_, GL_R16UI, GL_RED_INTEGER, GL_UNSIGNED_SHORT, GL_COLOR_ATTACHMENT2);
     texture(depthTex_, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, GL_DEPTH_ATTACHMENT);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         std::cerr << "[아웃라인] 텍스처 프레임버퍼 오류\n";
 }
 
-void Outline::Begin(int w, int h) {
+void Outline::Begin(int w, int h, const glm::vec3& background) {
     w = std::max(w, 1);      // 창이 최소화되면 크기가 0 이 된다
     h = std::max(h, 1);
     if (w != w_ || h != h_) Resize(w, h);
     glBindFramebuffer(GL_FRAMEBUFFER, msFbo_);
+
+    // 정수 버퍼가 섞여 있어 glClear 대신 하나씩 지운다
+    const GLfloat color[4] = { background.r, background.g, background.b, 1.0f };
+    const GLfloat normal[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    const GLuint id[4] = { 0, 0, 0, 0 };
+    const GLfloat depth = 1.0f;
+    glClearBufferfv(GL_COLOR, 0, color);
+    glClearBufferfv(GL_COLOR, 1, normal);
+    glClearBufferuiv(GL_COLOR, 2, id);
+    glClearBufferfv(GL_DEPTH, 0, &depth);
 }
 
 void Outline::End(float nearPlane, float farPlane) {
     // 멀티샘플 → 텍스처 복사
     glBindFramebuffer(GL_READ_FRAMEBUFFER, msFbo_);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo_);
-    for (int i = 0; i < 2; ++i) {
+    for (int i = 0; i < 3; ++i) {
         glReadBuffer(GL_COLOR_ATTACHMENT0 + i);
         glDrawBuffer(GL_COLOR_ATTACHMENT0 + i);
         glBlitFramebuffer(0, 0, w_, h_, 0, 0, w_, h_,
@@ -87,12 +105,12 @@ void Outline::End(float nearPlane, float farPlane) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glDisable(GL_DEPTH_TEST);
     shader_.Use();
-    float width = std::max(1.0f, LINE_WIDTH * h_ / 1080.0f);
-    glUniform2f(shader_.Loc("offset"), width / w_, width / h_);
+    float scale = std::max(1.0f, h_ / 1080.0f);           // 해상도가 높아도 선 굵기가 같아 보이게
+    glUniform2f(shader_.Loc("pixel"), scale / w_, scale / h_);
     shader_.SetFloat("nearPlane", nearPlane);
     shader_.SetFloat("farPlane", farPlane);
-    const GLuint textures[3] = { colorTex_, normalTex_, depthTex_ };
-    for (int i = 0; i < 3; ++i) {
+    const GLuint textures[4] = { colorTex_, normalTex_, idTex_, depthTex_ };
+    for (int i = 0; i < 4; ++i) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, textures[i]);
     }

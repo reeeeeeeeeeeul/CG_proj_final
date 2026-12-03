@@ -117,6 +117,9 @@ static std::vector<std::array<int, 3>> Triangulate(const std::vector<glm::vec3>&
 // ---------------------------------------------------------------------
 //  OBJ
 // ---------------------------------------------------------------------
+// 벽 전체를 담은 오브젝트. 바닥·천장과 같은 번호(0)를 써서 방 모서리에는 굵은 선이 생기지 않게 한다
+static const char* BUILDING = "back";
+
 bool Model::Load(const std::string& path, const std::vector<std::string>& partNames) {
     std::ifstream in(path);
     if (!in) return false;
@@ -130,6 +133,7 @@ bool Model::Load(const std::string& path, const std::vector<std::string>& partNa
     std::vector<glm::vec2> T;
     std::map<std::pair<int, int>, int> batchOf;      // (part, 재질) → batch index
     int curMat = -1, curPart = -1;
+    GLuint curId = 0, lastId = 0;                    // 물체 번호
 
     auto batchFor = [&](int part, int mat) -> DrawBatch& {
         auto it = batchOf.find({ part, mat });
@@ -172,6 +176,7 @@ bool Model::Load(const std::string& path, const std::vector<std::string>& partNa
             curMat = -1;   // 재질 없는 오브젝트는 이전 재질을 물려받지 않음 (블렌더와 동일)
             std::string name; std::getline(ss, name);
             name = Trim(name);
+            curId = name == BUILDING ? 0 : ++lastId;
             curPart = -1;
             for (int i = 0; i < (int)parts.size(); ++i)
                 if (parts[i].name == name) curPart = i;
@@ -218,6 +223,7 @@ bool Model::Load(const std::string& path, const std::vector<std::string>& partNa
                     vx.pos = P[id.v];
                     vx.nor = id.n >= 0 ? N[id.n] : fn;
                     vx.uv = id.t >= 0 ? T[id.t] : glm::vec2(0);
+                    vx.id = curId;
                     b.verts.push_back(vx);
                 }
                 if (curPart < 0) triangles.push_back({ a, bb, c });
@@ -245,11 +251,14 @@ void Model::Upload() {
         glEnableVertexAttribArray(1);
         glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, uv));
         glEnableVertexAttribArray(2);
+        glVertexAttribIPointer(3, 1, GL_UNSIGNED_INT, sizeof(Vertex), (void*)offsetof(Vertex, id));
+        glEnableVertexAttribArray(3);
         b.count = (GLsizei)b.verts.size();
         b.verts.clear();
         b.verts.shrink_to_fit();
     }
     glBindVertexArray(0);
+    glVertexAttribI4ui(3, 0, 0, 0, 0);      // 번호를 보내지 않는 바닥·천장·조명은 0번
     for (auto& m : materials)
         if (!m.mapKd.empty()) m.tex = LoadTexture(m.mapKd);
 }

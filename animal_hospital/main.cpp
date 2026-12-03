@@ -187,9 +187,7 @@ int main(int argc, char** argv) {
         camera.Update(window, dt, &world);
         doors.Update(dt, model, world, camera);
 
-        outline.Begin(winW, winH);
-        glClearColor(0.55f, 0.70f, 0.85f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        outline.Begin(winW, winH, glm::vec3(0.55f, 0.70f, 0.85f));
 
         shader.Use();
         shader.SetMat4("view", camera.ViewMatrix());
@@ -203,9 +201,9 @@ int main(int argc, char** argv) {
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
-        glColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);   // 유리 너머 물체의 아웃라인을 유지
+        for (int i = 1; i <= 2; ++i) glColorMaski(i, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);   // 유리 너머 물체의 아웃라인을 유지
         model.Draw(shader, true);
-        glColorMaski(1, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        for (int i = 1; i <= 2; ++i) glColorMaski(i, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
         outline.End(camera.nearPlane, camera.farPlane);
