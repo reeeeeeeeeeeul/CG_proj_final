@@ -30,10 +30,13 @@ void Platform::Create(CollisionWorld& world) {
 
     DrawBatch batch;
     batch.mat = 0;
-    AddBox(batch.verts, { X0, HEIGHT - BOARD, Z0 }, { X1, HEIGHT, Z1 });
-    AddBox(batch.verts, { X0 + INSET, 0.0f, Z0 + INSET }, { X1 - INSET, HEIGHT - BOARD, Z1 - INSET });
+    auto addStep = [&](float x0, float x1, float height) {
+        AddBox(batch.verts, { x0, height - BOARD, Z0 }, { x1, height, Z1 });
+        AddBox(batch.verts, { x0, 0.0f, Z0 + INSET }, { x1 - INSET, height - BOARD, Z1 - INSET });
+        world.boxes.push_back({ { x0, 0.0f, Z0 }, { x1, height, Z1 }, glm::mat4(1.0f) });
+    };
+    addStep(X0, X1, HEIGHT);
+    addStep(X1 - INSET, X2, STEP_HEIGHT);      // 윗단 몸통에 붙인다
     model_.batches.push_back(batch);
     model_.Upload();
-
-    world.boxes.push_back({ { X0, 0.0f, Z0 }, { X1, HEIGHT, Z1 }, glm::mat4(1.0f) });
 }

@@ -11,16 +11,17 @@ static const int   CHARACTER_COUNT = 5;          // resorce/character1.obj ~ cha
 static const float SCALE = 2.2f;                 // 모델이 작아서 키워서 그린다 (키 약 5~6 = 0.8~0.9m)
 static const float WALK_SPEED = 6.0f;            // 초당 이동 거리
 static const float TURN_SPEED = 240.0f;          // 초당 회전 각도
-static const float JUMP_TIME = 0.9f;             // 점프에 걸리는 시간 (초)
-static const float JUMP_HEIGHT = 4.5f;           // 점프 높이
+static const float JUMP_TIME = 0.6f;             // 점프에 걸리는 시간 (초)
+static const float JUMP_HEIGHT = 2.0f;           // 점프 높이
 static const float NEXT_DELAY = 1.5f;            // 손님이 나간 뒤 다음 손님이 들어오기까지 (초)
 static const GLuint OUTLINE_ID = 1000;           // 아웃라인용 물체 번호 (건물 물체들과 겹치지 않게)
 
-// 정문(뒤쪽 벽 가운데) → 의자 사이 통로 → 발판 앞 → (점프) 발판 위
+// 정문(뒤쪽 벽 가운데) → 의자 사이 통로 → 발판 앞 → (점프) 아랫단 → (점프) 윗단
 static const glm::vec3 ENTER_PATH[] = {
     { 0.0f, 0.0f, -19.0f },
     { 0.0f, 0.0f, -46.0f },
-    { -0.6f, 0.0f, -57.0f },
+    { 3.2f, 0.0f, -57.0f },
+    { -1.3f, Platform::STEP_HEIGHT, -57.0f },
     { -5.9f, Platform::HEIGHT, -57.0f },
 };
 static const int ENTER_COUNT = sizeof(ENTER_PATH) / sizeof(ENTER_PATH[0]);

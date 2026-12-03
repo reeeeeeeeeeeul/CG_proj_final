@@ -1,5 +1,5 @@
 // =====================================================================
-//  Platform.h : 접수 창 바깥쪽 발판
+//  Platform.h : 접수 창 바깥쪽 2단 발판
 //  키가 작은 손님이 올라서서 사무실 안에서도 보이게 한다.
 // =====================================================================
 #pragma once
@@ -10,8 +10,9 @@
 
 class Platform {
 public:
-    static constexpr float HEIGHT = 4.2f;
-    static constexpr float X0 = -8.3f, X1 = -3.3f;       // 창틀 바로 앞부터 대기실 쪽으로
+    static constexpr float HEIGHT = 4.2f;                // 윗단 높이
+    static constexpr float STEP_HEIGHT = 2.1f;           // 아랫단 높이
+    static constexpr float X0 = -8.3f, X1 = -3.3f, X2 = 0.7f;      // 창틀 앞 [X0 윗단 X1 아랫단 X2] 대기실
     static constexpr float Z0 = -60.0f, Z1 = -54.0f;     // 창의 가운데
 
     void Create(CollisionWorld& world);
