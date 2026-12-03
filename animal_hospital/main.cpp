@@ -38,6 +38,15 @@
 #include <cstdlib>
 
 // ---------------------------------------------------------------------
+//  노트북(내장 GPU + 외장 GPU)에서 외장 GPU 를 쓰도록 드라이버에 알린다.
+//  이 값이 없으면 내장 Intel GPU 로 실행되어 많이 느려진다.
+// ---------------------------------------------------------------------
+extern "C" {
+    __declspec(dllexport) unsigned long NvOptimusEnablement = 1;            // NVIDIA
+    __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;     // AMD
+}
+
+// ---------------------------------------------------------------------
 //  전역 상태 (콜백에서 사용)
 // ---------------------------------------------------------------------
 Camera camera;
@@ -133,6 +142,7 @@ int main(int argc, char** argv) {
     //--- GLEW 초기화
     glewExperimental = GL_TRUE;
     if (glewInit() != GLEW_OK) { std::cerr << "GLEW 초기화 실패\n"; return -1; }
+    std::cout << "[GPU] " << glGetString(GL_RENDERER) << "\n";
 
     glfwGetFramebufferSize(window, &winW, &winH);
     glViewport(0, 0, winW, winH);
@@ -178,11 +188,20 @@ int main(int argc, char** argv) {
 
     //--- 메인 루프
     double lastTime = glfwGetTime();
-    int frame = 0;
+    double fpsTime = lastTime;
+    int frame = 0, fpsFrames = 0;
     while (!glfwWindowShouldClose(window)) {
         double now = glfwGetTime();
         float dt = (float)std::min(now - lastTime, 0.1);
         lastTime = now;
+
+        // 1초마다 FPS 출력
+        ++fpsFrames;
+        if (now - fpsTime >= 1.0) {
+            std::cout << "[FPS] " << fpsFrames / (now - fpsTime) << "\n";
+            fpsTime = now;
+            fpsFrames = 0;
+        }
 
         camera.Update(window, dt, &world);
         doors.Update(dt, model, world, camera);

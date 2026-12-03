@@ -17,7 +17,9 @@ void main() {
     ObjectId = vId;
     vec4 wp = model * vec4(vPos, 1.0);
     FragPos = wp.xyz;
-    Normal = mat3(transpose(inverse(model))) * vNormal;
+    // model 은 이동 + y축 회전(문)뿐이라 법선도 같은 회전만 해 주면 된다.
+    // (정점마다 inverse() 를 계산하면 느려진다)
+    Normal = mat3(model) * vNormal;
     TexCoord = vTex;
     gl_Position = projection * view * wp;
 }

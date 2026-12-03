@@ -1,6 +1,8 @@
 #version 330 core
 // 바깥선 : 물체 번호가 바뀌는 곳에 굵은 선
 // 안쪽선 : 같은 물체 안에서 깊이나 법선이 급변하는 곳에, 그 물체 색을 어둡게 한 얇은 선
+//
+// 최적화 : 필터링이 필요 없으므로 texture() 대신 texelFetch() 로 정수 픽셀 좌표를 바로 읽는다.
 in vec2 uv;
 out vec4 FragColor;
 
@@ -8,7 +10,7 @@ uniform sampler2D  colorTex;
 uniform sampler2D  normalTex;
 uniform sampler2D  depthTex;
 uniform usampler2D idTex;
-uniform vec2  pixel;         // 1080p 기준 한 픽셀의 크기 (텍스처 좌표)
+uniform float texelScale;    // 1080p 기준 한 픽셀이 실제 몇 픽셀인지 (1440p 이면 1.33)
 uniform float outerWidth;    // 바깥선 굵기 (1080p 픽셀, 최대 4)
 uniform vec3  outerColor;
 uniform float innerShade;    // 안쪽선 밝기 (물체 색에 곱하는 값)
@@ -17,19 +19,30 @@ uniform float farPlane;
 
 const float FULL_WIDTH_DISTANCE = 50.0;   // 이보다 먼 물체는 바깥선이 점점 얇아진다
 
+ivec2 texSize;
+
+// 화면 밖으로 나가지 않게 자른 픽셀 좌표
+ivec2 at(ivec2 p) { return clamp(p, ivec2(0), texSize - 1); }
+
 // 1/거리 : 평면 위에서는 화면상 직선으로 변하므로, 비스듬한 벽과 바닥에 잘못된 선이 생기지 않는다
-float invDepth(vec2 p) {
-    float d = texture(depthTex, p).r;
+float invDepth(ivec2 p) {
+    float d = texelFetch(depthTex, p, 0).r;
     return (1.0 - d * (farPlane - nearPlane) / farPlane) / nearPlane;
 }
 
+// 법선은 [0,1] 로 저장되어 있으므로 [-1,1] 로 되돌린다
+vec3 normalAt(ivec2 p) { return texelFetch(normalTex, p, 0).xyz * 2.0 - 1.0; }
+
 // 주변에 나를 가리는 다른 물체가 있으면 그 물체의 바깥선이다 (선은 물체의 바깥쪽에 생긴다)
-float outerEdge(uint id, float c) {
+float outerEdge(ivec2 base, uint id, float c) {
     float edge = 0.0;
+    float reach = outerWidth + 0.5;           // 이보다 먼 칸은 결과에 영향이 없으므로 읽지 않는다
     for (int y = -4; y <= 4; ++y)
         for (int x = -4; x <= 4; ++x) {
-            vec2 p = uv + vec2(x, y) * pixel;
-            uint other = texture(idTex, p).r;
+            float len = length(vec2(x, y));
+            if (len >= reach) continue;
+            ivec2 p = at(base + ivec2(round(vec2(x, y) * texelScale)));
+            uint other = texelFetch(idTex, p, 0).r;
             if (other == id) continue;
             float o = invDepth(p);
             float ratio = o / c;
@@ -37,30 +50,34 @@ float outerEdge(uint id, float c) {
             bool inFront = ratio > 1.05 || (ratio > 0.95 && other > id);
             // 내가 앞쪽이면 경계 한 픽셀만 살짝 덮어, 선과 물체 사이에 배경색이 비치지 않게 한다
             float width = inFront ? clamp(outerWidth * o * FULL_WIDTH_DISTANCE, 1.0, outerWidth) : 1.0;
-            edge = max(edge, clamp(width + 0.5 - length(vec2(x, y)), 0.0, 1.0));
+            edge = max(edge, clamp(width + 0.5 - len, 0.0, 1.0));
+            if (edge >= 1.0) return 1.0;      // 이미 완전히 선이면 더 볼 필요 없음
         }
     return edge;
 }
 
-float innerEdge(uint id, float c) {
-    vec2 dir[2] = vec2[2](vec2(pixel.x, 0.0), vec2(0.0, pixel.y));
-    vec3 n = texture(normalTex, uv).xyz;
+float innerEdge(ivec2 base, uint id, float c) {
+    int s = max(int(round(texelScale)), 1);
+    ivec2 dir[2] = ivec2[2](ivec2(s, 0), ivec2(0, s));
+    vec3 n = normalAt(base);
     float bend = 0.0, turn = 0.0;
     for (int i = 0; i < 2; ++i) {
-        vec2 a = uv - dir[i], b = uv + dir[i];
-        bool sameA = texture(idTex, a).r == id, sameB = texture(idTex, b).r == id;
+        ivec2 a = at(base - dir[i]), b = at(base + dir[i]);
+        bool sameA = texelFetch(idTex, a, 0).r == id, sameB = texelFetch(idTex, b, 0).r == id;
         if (sameA && sameB) bend = max(bend, abs(invDepth(a) + invDepth(b) - 2.0 * c));
-        if (sameA) turn = max(turn, distance(n, texture(normalTex, a).xyz));
-        if (sameB) turn = max(turn, distance(n, texture(normalTex, b).xyz));
+        if (sameA) turn = max(turn, distance(n, normalAt(a)));
+        if (sameB) turn = max(turn, distance(n, normalAt(b)));
     }
     return max(smoothstep(0.004, 0.012, bend / c), smoothstep(0.35, 0.8, turn));
 }
 
 void main() {
-    uint id = texture(idTex, uv).r;
-    float c = invDepth(uv);
-    vec3 color = texture(colorTex, uv).rgb;
-    color = mix(color, color * innerShade, innerEdge(id, c));
-    color = mix(color, outerColor, outerEdge(id, c));
+    texSize = textureSize(idTex, 0);
+    ivec2 base = ivec2(gl_FragCoord.xy);
+    uint id = texelFetch(idTex, base, 0).r;
+    float c = invDepth(base);
+    vec3 color = texelFetch(colorTex, base, 0).rgb;
+    color = mix(color, color * innerShade, innerEdge(base, id, c));
+    color = mix(color, outerColor, outerEdge(base, id, c));
     FragColor = vec4(color, 1.0);
 }

@@ -28,7 +28,7 @@ void main() {
     // 항상 보는 사람 쪽을 향하게 해서, 면이 뒤집힌 벽끼리도 같은 방향이 되게 한다
     vec3 facing = normalize(Normal);
     if (dot(facing, viewPos - FragPos) < 0.0) facing = -facing;
-    FragNormal = vec4(facing, 1.0);
+    FragNormal = vec4(facing * 0.5 + 0.5, 1.0);   // 8비트 버퍼에 담기 위해 [-1,1] → [0,1]
     FragId = ObjectId;
 
     if (emissive) { FragColor = vec4(Kd, 1.0); return; }
