@@ -122,6 +122,7 @@ static std::vector<std::array<int, 3>> Triangulate(const std::vector<glm::vec3>&
 // ---------------------------------------------------------------------
 // 벽 전체를 담은 오브젝트. 바닥·천장과 같은 번호(0)를 써서 방 모서리에는 굵은 선이 생기지 않게 한다
 static const char* BUILDING = "back";
+static const char* WINDOW_FRAME = "black";      // 그 오브젝트에서 벽이 아닌 창틀의 재질
 
 bool Model::Load(const std::string& path, const std::vector<std::string>& partNames) {
     std::ifstream in(path);
@@ -137,6 +138,7 @@ bool Model::Load(const std::string& path, const std::vector<std::string>& partNa
     std::map<std::pair<int, int>, int> batchOf;      // (part, 재질) → batch index
     int curMat = -1, curPart = -1;
     GLuint curId = 0, lastId = 0;                    // 물체 번호
+    bool inBuilding = false;
 
     auto batchFor = [&](int part, int mat) -> DrawBatch& {
         auto it = batchOf.find({ part, mat });
@@ -179,7 +181,8 @@ bool Model::Load(const std::string& path, const std::vector<std::string>& partNa
             curMat = -1;   // 재질 없는 오브젝트는 이전 재질을 물려받지 않음 (블렌더와 동일)
             std::string name; std::getline(ss, name);
             name = Trim(name);
-            curId = name == BUILDING ? 0 : ++lastId;
+            inBuilding = name == BUILDING;
+            curId = inBuilding ? 0 : ++lastId;
             curPart = -1;
             for (int i = 0; i < (int)parts.size(); ++i)
                 if (parts[i].name == name) curPart = i;
@@ -209,6 +212,7 @@ bool Model::Load(const std::string& path, const std::vector<std::string>& partNa
             if (face.size() < 3) continue;
 
             DrawBatch& b = batchFor(curPart, curMat);
+            if (inBuilding && curMat >= 0 && materials[curMat].name != WINDOW_FRAME) b.wall = true;
             std::vector<glm::vec3> corners;
             for (auto& id : face) corners.push_back(P[id.v]);
             if (curPart >= 0)
@@ -279,10 +283,12 @@ void Model::Draw(const Shader& shader, bool transparentPass) const {
         shader.SetFloat("shininess", std::max(m.Ns, 1.0f));
         shader.SetFloat("alpha", transparent ? std::max(m.d, 0.3f) : 1.0f);
         shader.SetInt("useTexture", m.tex != 0);
+        shader.SetInt("paintWalls", b.wall);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, m.tex);
         glBindVertexArray(b.vao);
         glDrawArrays(GL_TRIANGLES, 0, b.count);
     }
+    shader.SetInt("paintWalls", 0);
     glBindVertexArray(0);
 }

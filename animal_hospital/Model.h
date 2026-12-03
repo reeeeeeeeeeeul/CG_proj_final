@@ -26,6 +26,7 @@ struct Vertex {
 struct DrawBatch {
     int mat = -1;           // -1 = 기본 재질
     int part = -1;          // -1 = 고정된 물체, 그 외 = Model::parts 의 index
+    bool wall = false;      // 건물 벽이 들어 있는 묶음 (방마다 다른 색을 칠한다)
     std::vector<Vertex> verts;
     GLuint vao = 0, vbo = 0;
     GLsizei count = 0;

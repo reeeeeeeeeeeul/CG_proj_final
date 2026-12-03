@@ -187,6 +187,7 @@ int main(int argc, char** argv) {
     if (!shader.Load(vertPath, fragPath)) return -1;
     shader.Use();
     shader.SetInt("tex0", 0);
+    room.SetupWalls(shader);
     Lighting lighting;
     lighting.Create(shader, model.boundsMax.y);
 

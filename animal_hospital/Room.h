@@ -14,9 +14,13 @@ public:
 
     // 건물 범위(xz)를 덮는 바닥(floorY)과 천장(ceilingY) 생성
     void Create(const glm::vec3& boundsMin, const glm::vec3& boundsMax, float floorY, float ceilingY);
+    // 벽 색을 정할 때 쓰는 방 범위를 셰이더에 전달 (색은 phong.frag 의 wallColor)
+    void SetupWalls(const Shader& shader) const;
     void Draw(const Shader& shader) const;
 
 private:
-    GLuint vao_ = 0, vbo_ = 0;       // 정점 0~5 : 바닥, 6~11 : 천장
-    GLuint floorTex_ = 0, ceilingTex_ = 0;
+    GLuint vao_ = 0, vbo_ = 0;       // 정점 순서 : 일반 바닥, 복도 바닥, 천장
+    GLsizei floorCount_ = 0, corridorCount_ = 0;
+    GLuint floorTex_ = 0, corridorTex_ = 0, ceilingTex_ = 0;
+    float floorY_ = 0, ceilingY_ = 1;
 };
