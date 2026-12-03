@@ -8,3 +8,6 @@
 
 // 실패하면 0 반환
 GLuint LoadTexture(const std::string& path);
+
+// 격자 한 칸짜리 텍스처를 코드로 생성 (tile : 칸 색, line : 테두리 선 색)
+GLuint CreateGridTexture(const glm::vec3& tile, const glm::vec3& line);

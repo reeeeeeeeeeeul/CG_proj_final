@@ -85,3 +85,30 @@ GLuint LoadTexture(const std::string& path) {
     std::cout << "[텍스처] " << path << " (" << w << "x" << h << ")\n";
     return tex;
 }
+
+GLuint CreateGridTexture(const glm::vec3& tile, const glm::vec3& line) {
+    const int SIZE = 256, LINE = 5;      // 양쪽 가장자리 LINE 픽셀씩이 이어져 선이 된다
+    std::vector<unsigned char> px((size_t)SIZE * SIZE * 4);
+    for (int y = 0; y < SIZE; ++y)
+        for (int x = 0; x < SIZE; ++x) {
+            bool onLine = x < LINE || y < LINE || x >= SIZE - LINE || y >= SIZE - LINE;
+            const glm::vec3& c = onLine ? line : tile;
+            unsigned char* p = &px[((size_t)y * SIZE + x) * 4];
+            for (int k = 0; k < 3; ++k) p[k] = (unsigned char)(c[k] * 255.0f);
+            p[3] = 255;
+        }
+
+    GLuint tex;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 비스듬히 볼 때 먼 쪽 격자선이 뭉개지지 않게
+    if (GLEW_EXT_texture_filter_anisotropic)
+        glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 8.0f);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, SIZE, SIZE, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    return tex;
+}

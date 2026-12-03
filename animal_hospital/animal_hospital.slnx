@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="animal_hospital.vcxproj" />
+  <Project Path="animal_hospital.vcxproj" Id="35899805-325b-41be-8f25-cdd914e0e93c" />
 </Solution>

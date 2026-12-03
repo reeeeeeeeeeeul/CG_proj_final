@@ -5,6 +5,8 @@
 #include <sstream>
 #include <iostream>
 #include <map>
+#include <array>
+#include <cmath>
 #include <algorithm>
 #include <cstdlib>
 
@@ -61,24 +63,81 @@ int Model::FindMaterial(const std::string& name) const {
 }
 
 // ---------------------------------------------------------------------
-//  OBJ (삼각형/사각형/n각형 → 삼각형 팬 분할)
+//  다각형 → 삼각형 분할 (ear clipping)
+//  창문/문이 뚫린 벽은 오목 다각형이라 단순 부채꼴 분할을 하면 구멍이 막힌다.
 // ---------------------------------------------------------------------
-bool Model::Load(const std::string& path) {
+static std::vector<std::array<int, 3>> Triangulate(const std::vector<glm::vec3>& pts) {
+    std::vector<std::array<int, 3>> out;
+    int n = (int)pts.size();
+    if (n == 3) return { { 0, 1, 2 } };
+
+    // 면의 법선(Newell)에서 가장 큰 축을 버리고 2D 로 투영
+    glm::vec3 nor(0);
+    for (int i = 0; i < n; ++i) nor += glm::cross(pts[i] - pts[0], pts[(i + 1) % n] - pts[0]);
+    glm::vec3 an = glm::abs(nor);
+    int axis = (an.x > an.y && an.x > an.z) ? 0 : (an.y > an.z ? 1 : 2);
+    float sign = nor[axis] < 0 ? -1.0f : 1.0f;
+    std::vector<glm::vec2> q(n);
+    for (int i = 0; i < n; ++i) q[i] = glm::vec2(pts[i][(axis + 1) % 3], pts[i][(axis + 2) % 3]);
+
+    // 양수 = a→b→c 가 볼록하게 꺾임
+    auto area = [&](int a, int b, int c) {
+        glm::vec2 u = q[b] - q[a], v = q[c] - q[a];
+        return sign * (u.x * v.y - u.y * v.x);
+    };
+
+    std::vector<int> idx(n);
+    for (int i = 0; i < n; ++i) idx[i] = i;
+    while (idx.size() > 3) {
+        int m = (int)idx.size(), ear = -1;
+        for (int i = 0; i < m && ear < 0; ++i) {
+            int a = idx[(i + m - 1) % m], b = idx[i], c = idx[(i + 1) % m];
+            if (area(a, b, c) <= 1e-7f) continue;
+            bool empty = true;
+            for (int k : idx) {
+                if (k == a || k == b || k == c || q[k] == q[a] || q[k] == q[b] || q[k] == q[c]) continue;
+                if (area(a, b, k) >= 0 && area(b, c, k) >= 0 && area(c, a, k) >= 0) { empty = false; break; }
+            }
+            if (empty) ear = i;
+        }
+        if (ear < 0) {   // 일직선 위의 점만 남은 경우 등 : 가장 납작한 꼭짓점을 제거
+            float best = 1e30f;
+            for (int i = 0; i < m; ++i) {
+                float s = std::fabs(area(idx[(i + m - 1) % m], idx[i], idx[(i + 1) % m]));
+                if (s < best) { best = s; ear = i; }
+            }
+        }
+        out.push_back({ idx[(ear + m - 1) % m], idx[ear], idx[(ear + 1) % m] });
+        idx.erase(idx.begin() + ear);
+    }
+    out.push_back({ idx[0], idx[1], idx[2] });
+    return out;
+}
+
+// ---------------------------------------------------------------------
+//  OBJ
+// ---------------------------------------------------------------------
+bool Model::Load(const std::string& path, const std::vector<std::string>& partNames) {
     std::ifstream in(path);
     if (!in) return false;
     std::string dir = DirOf(path);
+    for (auto& name : partNames) {
+        parts.push_back({});
+        parts.back().name = name;
+    }
 
     std::vector<glm::vec3> P, N;
     std::vector<glm::vec2> T;
-    std::map<int, int> batchOf;      // 재질 index → batch index
-    int curMat = -1;
+    std::map<std::pair<int, int>, int> batchOf;      // (part, 재질) → batch index
+    int curMat = -1, curPart = -1;
 
-    auto batchFor = [&](int mat) -> DrawBatch& {
-        auto it = batchOf.find(mat);
+    auto batchFor = [&](int part, int mat) -> DrawBatch& {
+        auto it = batchOf.find({ part, mat });
         if (it == batchOf.end()) {
             batches.push_back({});
+            batches.back().part = part;
             batches.back().mat = mat;
-            it = batchOf.emplace(mat, (int)batches.size() - 1).first;
+            it = batchOf.emplace(std::make_pair(part, mat), (int)batches.size() - 1).first;
         }
         return batches[it->second];
     };
@@ -111,6 +170,11 @@ bool Model::Load(const std::string& path) {
         }
         else if (key == "o" || key == "g") {
             curMat = -1;   // 재질 없는 오브젝트는 이전 재질을 물려받지 않음 (블렌더와 동일)
+            std::string name; std::getline(ss, name);
+            name = Trim(name);
+            curPart = -1;
+            for (int i = 0; i < (int)parts.size(); ++i)
+                if (parts[i].name == name) curPart = i;
         }
         else if (key == "usemtl") {
             std::string name; std::getline(ss, name);
@@ -136,9 +200,16 @@ bool Model::Load(const std::string& path) {
             }
             if (face.size() < 3) continue;
 
-            DrawBatch& b = batchFor(curMat);
-            for (size_t i = 1; i + 1 < face.size(); ++i) {
-                Idx tri[3] = { face[0], face[i], face[i + 1] };
+            DrawBatch& b = batchFor(curPart, curMat);
+            std::vector<glm::vec3> corners;
+            for (auto& id : face) corners.push_back(P[id.v]);
+            if (curPart >= 0)
+                for (auto& p : corners) {
+                    parts[curPart].boundsMin = glm::min(parts[curPart].boundsMin, p);
+                    parts[curPart].boundsMax = glm::max(parts[curPart].boundsMax, p);
+                }
+            for (auto& t : Triangulate(corners)) {
+                Idx tri[3] = { face[t[0]], face[t[1]], face[t[2]] };
                 glm::vec3 a = P[tri[0].v], bb = P[tri[1].v], c = P[tri[2].v];
                 glm::vec3 fn = glm::cross(bb - a, c - a);
                 fn = glm::length(fn) > 1e-12f ? glm::normalize(fn) : glm::vec3(0, 1, 0);
@@ -149,7 +220,7 @@ bool Model::Load(const std::string& path) {
                     vx.uv = id.t >= 0 ? T[id.t] : glm::vec2(0);
                     b.verts.push_back(vx);
                 }
-                triangles.push_back({ a, bb, c });
+                if (curPart < 0) triangles.push_back({ a, bb, c });
             }
         }
     }
@@ -190,6 +261,7 @@ void Model::Draw(const Shader& shader, bool transparentPass) const {
         bool transparent = m.d < 0.99f;
         if (transparent != transparentPass) continue;
 
+        shader.SetMat4("model", b.part >= 0 ? parts[b.part].transform : glm::mat4(1.0f));
         shader.SetVec3("Kd", m.Kd);
         shader.SetVec3("Ks", m.Ks);
         shader.SetFloat("shininess", std::max(m.Ns, 1.0f));

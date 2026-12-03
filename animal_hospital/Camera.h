@@ -14,7 +14,7 @@ public:
     bool flyMode = false;
 
     // 모델 단위 약 6.5 = 1m
-    float floorY = 1.0f;
+    float floorY = 0.0f;
     float eyeHeight = 10.0f;      // 바닥에서 눈까지
     float radius = 1.2f;          // 몸 반지름
     float walkSpeed = 11.0f;
@@ -30,8 +30,8 @@ public:
     glm::vec3 Front() const;
     glm::mat4 ViewMatrix() const;
     glm::mat4 ProjectionMatrix(float aspect) const;
+    bool BodyCollides(const glm::vec3& eye, const CollisionWorld& world) const;
 
 private:
-    bool BodyCollides(const glm::vec3& eye, const CollisionWorld& world) const;
     void TryMove(const glm::vec3& delta, const CollisionWorld* world);
 };

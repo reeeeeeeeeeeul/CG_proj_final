@@ -24,6 +24,7 @@ struct Vertex {
 // 같은 재질을 쓰는 삼각형들을 묶어서 한 번에 그린다
 struct DrawBatch {
     int mat = -1;           // -1 = 기본 재질
+    int part = -1;          // -1 = 고정된 물체, 그 외 = Model::parts 의 index
     std::vector<Vertex> verts;
     GLuint vao = 0, vbo = 0;
     GLsizei count = 0;
@@ -33,14 +34,23 @@ struct Triangle {
     glm::vec3 a, b, c;
 };
 
+// 따로 움직일 수 있는 오브젝트 (문 등)
+struct ModelPart {
+    std::string name;
+    glm::mat4 transform{ 1.0f };
+    glm::vec3 boundsMin{ 1e9f }, boundsMax{ -1e9f };
+};
+
 class Model {
 public:
+    std::vector<ModelPart> parts;
     std::vector<Material> materials;
     std::vector<DrawBatch> batches;
-    std::vector<Triangle> triangles;    // 충돌 검사용
+    std::vector<Triangle> triangles;    // 충돌 검사용 (parts 는 제외)
     glm::vec3 boundsMin{ 1e9f }, boundsMax{ -1e9f };
 
-    bool Load(const std::string& objPath);
+    // partNames 에 있는 오브젝트는 parts 로 분리한다
+    bool Load(const std::string& objPath, const std::vector<std::string>& partNames = {});
     void Upload();                       // VAO/VBO 생성 + 텍스처 로딩
     // transparentPass = false : 불투명 재질만, true : 반투명 재질만
     void Draw(const Shader& shader, bool transparentPass) const;

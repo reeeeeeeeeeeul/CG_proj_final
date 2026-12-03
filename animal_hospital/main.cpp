@@ -4,24 +4,28 @@
 //  파일 구성
 //    main.cpp        : 윈도우 생성(전체화면), 입력 콜백, 메인 루프
 //    Model.*         : OBJ/MTL 로딩, VAO/VBO, 그리기
+//    Room.*          : 격자무늬 바닥 / 천장
 //    Texture.*       : 이미지 → 텍스처
 //    Shader.*        : GLSL 파일 컴파일/링크, uniform 설정
 //    shader/phong.*  : Phong 조명 셰이더
 //    Lighting.*      : 점광원 배치
 //    Camera.*        : 1인칭 카메라 이동 / 시점
 //    Collision.*     : 벽·가구 충돌 검사
+//    Door.*          : 문 여닫기 (E 키)
 //    Screenshot.*    : 화면 저장 (P 키)
 //    Utils.*         : 경로/문자열 보조 함수
 //
-//  조작:  W/A/S/D 이동 | 마우스 시점 | Shift 달리기
+//  조작:  W/A/S/D 이동 | 마우스 시점 | Shift 달리기 | E 문 여닫기
 //         F 비행모드 토글 (Space/Ctrl 상승/하강, 충돌 무시)
 //         마우스 휠 줌 | P 스크린샷 | ESC 종료
 // =====================================================================
 #include "GLHeaders.h"
 #include "Model.h"
+#include "Room.h"
 #include "Shader.h"
 #include "Camera.h"
 #include "Collision.h"
+#include "Door.h"
 #include "Lighting.h"
 #include "Screenshot.h"
 #include "Utils.h"
@@ -35,6 +39,7 @@
 //  전역 상태 (콜백에서 사용)
 // ---------------------------------------------------------------------
 Camera camera;
+DoorSystem doors;
 int winW = 1280, winH = 720;
 bool firstMouse = true;
 double lastX = 0, lastY = 0;
@@ -47,6 +52,7 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     if (action != GLFW_PRESS) return;
     switch (key) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
+    case GLFW_KEY_E:      doors.Toggle(camera); break;
     case GLFW_KEY_F:      camera.ToggleFlyMode(); break;
     case GLFW_KEY_P:      screenshotRequested = true; break;
     }
@@ -93,23 +99,26 @@ GLFWwindow* CreateFullscreenWindow(const char* title) {
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8);
 
-    // --shot 파일.bmp [x z yaw] : 한 프레임을 저장하고 종료 (확인용)
+    // --shot 파일.bmp [x z yaw [pitch [open]]] : 한 프레임을 저장하고 종료 (확인용)
+    // 마지막에 open 을 붙이면 앞에 있는 문을 열고 나서 저장한다
     std::string autoShot;
+    bool autoOpen = argc >= 8 && std::string(argv[7]) == "open";
     if (argc >= 3 && std::string(argv[1]) == "--shot") {
         autoShot = argv[2];
         if (argc >= 6) {
             camera.position.x = (float)atof(argv[3]);
             camera.position.z = (float)atof(argv[4]);
             camera.yaw = (float)atof(argv[5]);
+            if (argc >= 7) camera.pitch = (float)atof(argv[6]);
         }
     }
 
     // 리소스 경로 찾기
-    std::string objPath = FindAsset("resorce/background.obj");
+    std::string objPath = FindAsset("resorce/cumputer_graphics.obj");
     std::string vertPath = FindAsset("shader/phong.vert");
     std::string fragPath = FindAsset("shader/phong.frag");
     if (objPath.empty() || vertPath.empty() || fragPath.empty()) {
-        std::cerr << "resorce/background.obj 또는 shader/phong.* 를 찾을 수 없습니다.\n";
+        std::cerr << "resorce/cumputer_graphics.obj 또는 shader/phong.* 를 찾을 수 없습니다.\n";
         return -1;
     }
 
@@ -129,7 +138,7 @@ int main(int argc, char** argv) {
 
     //--- 콜백 등록 + 마우스 커서 숨기기
     glfwSetKeyCallback(window, KeyCallback);
-    glfwSetCursorPosCallback(window, CursorPosCallback);
+    if (autoShot.empty()) glfwSetCursorPosCallback(window, CursorPosCallback);
     glfwSetScrollCallback(window, ScrollCallback);
     glfwSetFramebufferSizeCallback(window, FramebufferSizeCallback);
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
@@ -137,25 +146,29 @@ int main(int argc, char** argv) {
 
     //--- 모델 / 충돌 / 셰이더 / 조명
     Model model;
-    if (!model.Load(objPath)) { std::cerr << "OBJ 로딩 실패\n"; return -1; }
+    if (!model.Load(objPath, DoorSystem::ObjectNames())) { std::cerr << "OBJ 로딩 실패\n"; return -1; }
     model.Upload();
+
+    Room room;
+    room.Create(model.boundsMin, model.boundsMax, camera.floorY, model.boundsMax.y);
 
     CollisionWorld world;
     world.Build(model.triangles, model.boundsMin, model.boundsMax, camera.floorY);
     camera.position.y = camera.floorY + camera.eyeHeight;
+    doors.Create(model, world);
+    if (autoOpen) doors.Toggle(camera);
 
     Shader shader;
     if (!shader.Load(vertPath, fragPath)) return -1;
     shader.Use();
     shader.SetInt("tex0", 0);
-    shader.SetMat4("model", glm::mat4(1.0f));
     SetupLights(shader, model.boundsMin, model.boundsMax);
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_MULTISAMPLE);
     glDisable(GL_CULL_FACE);   // 벽이 한 장짜리 면이라 양면 모두 그린다
 
-    std::cout << "\n조작: WASD 이동 | 마우스 시점 | Shift 달리기 | F 비행모드(Space/Ctrl 상하)"
+    std::cout << "\n조작: WASD 이동 | 마우스 시점 | Shift 달리기 | E 문 여닫기 | F 비행모드(Space/Ctrl 상하)"
                  " | 휠 줌 | P 스크린샷 | ESC 종료\n";
 
     //--- 메인 루프
@@ -167,6 +180,7 @@ int main(int argc, char** argv) {
         lastTime = now;
 
         camera.Update(window, dt, &world);
+        doors.Update(dt, model, world, camera);
 
         glClearColor(0.55f, 0.70f, 0.85f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -177,6 +191,7 @@ int main(int argc, char** argv) {
         shader.SetVec3("viewPos", camera.position);
 
         // 불투명 → 반투명(유리) 순서로 그린다
+        room.Draw(shader);
         model.Draw(shader, false);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -190,7 +205,7 @@ int main(int argc, char** argv) {
             screenshotRequested = false;
             SaveScreenshot("screenshot_" + std::to_string((long long)(now * 1000)) + ".bmp", winW, winH);
         }
-        if (!autoShot.empty() && frame == 5) {
+        if (!autoShot.empty() && frame == (autoOpen ? 200 : 5)) {
             SaveScreenshot(autoShot, winW, winH);
             glfwSetWindowShouldClose(window, GLFW_TRUE);
         }

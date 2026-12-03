@@ -47,6 +47,11 @@ void CollisionWorld::Build(const std::vector<Triangle>& tris, const glm::vec3& b
 }
 
 bool CollisionWorld::SphereHits(const glm::vec3& c, float r) const {
+    for (const auto& b : boxes) {
+        glm::vec3 p = glm::vec3(b.worldToLocal * glm::vec4(c, 1.0f));
+        glm::vec3 d = glm::clamp(p, b.min, b.max) - p;
+        if (glm::dot(d, d) < r * r) return true;
+    }
     if (!tris_) return false;
     int x0 = (int)std::floor((c.x - r - boundsMin.x) / CELL), x1 = (int)std::floor((c.x + r - boundsMin.x) / CELL);
     int z0 = (int)std::floor((c.z - r - boundsMin.z) / CELL), z1 = (int)std::floor((c.z + r - boundsMin.z) / CELL);

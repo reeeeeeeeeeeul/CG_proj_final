@@ -7,8 +7,16 @@
 #include "Model.h"
 #include <vector>
 
+// 움직이는 물체(문)용 충돌 상자 : 구를 상자의 로컬 좌표로 옮겨서 검사한다
+struct CollisionBox {
+    glm::vec3 min, max;
+    glm::mat4 worldToLocal;
+};
+
 class CollisionWorld {
 public:
+    std::vector<CollisionBox> boxes;
+
     // floorY 보다 낮은 삼각형(바닥면)은 충돌 대상에서 제외
     void Build(const std::vector<Triangle>& tris, const glm::vec3& bmin, const glm::vec3& bmax, float floorY);
     bool SphereHits(const glm::vec3& center, float radius) const;
