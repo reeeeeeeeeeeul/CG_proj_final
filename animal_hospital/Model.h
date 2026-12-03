@@ -57,8 +57,8 @@ public:
     void Upload();                       // VAO/VBO 생성 + 텍스처 로딩
     // transparentPass = false : 불투명 재질만, true : 반투명 재질만
     void Draw(const Shader& shader, bool transparentPass) const;
+    int FindMaterial(const std::string& name) const;      // 없으면 -1
 
 private:
     void LoadMTL(const std::string& path);
-    int FindMaterial(const std::string& name) const;
 };

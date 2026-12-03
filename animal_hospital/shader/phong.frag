@@ -27,7 +27,9 @@ uniform bool  emissive;      // 스스로 빛나는 면 (LED 패널)
 // ---------------------------------------------------------------------
 //  방별 벽 색
 // ---------------------------------------------------------------------
-uniform bool paintWalls;     // 건물 벽을 그리는 중
+const int BEIGE = 0xF3E6CE;              // 병실과 사무실 벽의 밝은 부분
+const float CORRIDOR_SATURATION = 0.6;   // 복도 벽 채도 (1 = 원래 색, 0 = 회색)
+uniform bool paintWalls;    // 건물 벽을 그리는 중
 uniform vec2 wallRange;      // 벽의 바닥 높이, 천장 높이
 uniform vec4 corridor[2];    // 복도와 대기실 범위 (최소 x, 최소 z, 최대 x, 최대 z)
 uniform vec4 office;         // 사무실(접수실) 범위
@@ -46,13 +48,15 @@ vec3 wallColor(vec2 p) {
 
     if (inside(corridor[0], p) || inside(corridor[1], p)) {              // 복도 : 올리브 / 검은 띠 / 크림
         vec3 c = mix(rgb(0x718124), rgb(0x000000), ABOVE(0.625));
-        return mix(c, rgb(0xEFE4B0), ABOVE(0.654));
+        c = mix(c, rgb(0xEFE4B0), ABOVE(0.654));
+        float gray = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        return mix(vec3(gray), c, CORRIDOR_SATURATION);
     }
-    if (inside(office, p)) return mix(rgb(0xFFFFFF), rgb(0x000000), ABOVE(2.0 / 3.0));   // 사무실 : 위쪽 1/3 검정
+    if (inside(office, p)) return mix(rgb(BEIGE), rgb(0x000000), ABOVE(2.0 / 3.0));   // 사무실 : 위쪽 1/3 검정
 
-    vec3 c = mix(rgb(0x7092BE), rgb(0xFFFFFF), ABOVE(0.406));            // 병실 : 파랑 / 흰 띠 / 파란 띠 / 흰색
+    vec3 c = mix(rgb(0x7092BE), rgb(BEIGE), ABOVE(0.406));            // 병실 : 파랑 / 베이지 띠 / 파란 띠 / 베이지
     c = mix(c, rgb(0x7092BE), ABOVE(0.491));
-    return mix(c, rgb(0xFFFFFF), ABOVE(0.592));
+    return mix(c, rgb(BEIGE), ABOVE(0.592));
 }
 
 void main() {

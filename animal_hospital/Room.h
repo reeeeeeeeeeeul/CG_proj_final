@@ -4,6 +4,7 @@
 #pragma once
 #include "GLHeaders.h"
 #include "Shader.h"
+#include "Model.h"
 
 class Room {
 public:
@@ -12,15 +13,16 @@ public:
     static constexpr float CEILING_TILE = 5.47f;
     static constexpr float CEILING_X = 0.0f, CEILING_Z = -76.6f;
 
-    // 건물 범위(xz)를 덮는 바닥(floorY)과 천장(ceilingY) 생성
-    void Create(const glm::vec3& boundsMin, const glm::vec3& boundsMax, float floorY, float ceilingY);
+    // 건물 범위(xz)를 덮는 바닥(floorY)과 천장(ceilingY) 생성. 복도 바닥은 corridorFloor 색의 카펫
+    void Create(const glm::vec3& boundsMin, const glm::vec3& boundsMax, float floorY, float ceilingY,
+                const Material& corridorFloor);
     // 벽 색을 정할 때 쓰는 방 범위를 셰이더에 전달 (색은 phong.frag 의 wallColor)
     void SetupWalls(const Shader& shader) const;
     void Draw(const Shader& shader) const;
 
 private:
-    GLuint vao_ = 0, vbo_ = 0;       // 정점 순서 : 일반 바닥, 복도 바닥, 천장
-    GLsizei floorCount_ = 0, corridorCount_ = 0;
-    GLuint floorTex_ = 0, corridorTex_ = 0, ceilingTex_ = 0;
+    GLuint vao_ = 0, vbo_ = 0;       // 정점 순서 : 일반 바닥, 복도 바닥, 일반 천장, 병실 천장
+    GLsizei floorCount_ = 0, corridorCount_ = 0, ceilingCount_ = 0, wardCount_ = 0;
+    GLuint floorTex_ = 0, corridorTex_ = 0, ceilingTex_ = 0, wardCeilingTex_ = 0;
     float floorY_ = 0, ceilingY_ = 1;
 };

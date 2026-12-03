@@ -1,5 +1,4 @@
 #include "Room.h"
-#include "Model.h"      // Vertex
 #include "Texture.h"
 #include <vector>
 
@@ -10,8 +9,10 @@ static const float FLOOR_TILE = 4.0f;
 static const glm::vec4 CORRIDOR(-61.0f, -84.8f, 46.0f, -68.4f);     // 가로로 긴 복도
 static const glm::vec4 WAITING(-9.1f, -68.4f, 9.1f, -19.9f);        // 정문에서 복도까지 (대기실)
 static const glm::vec4 OFFICE(-37.2f, -68.4f, -9.1f, -45.7f);       // 사무실(접수실)
+static const float LEFT_WARD = -37.2f, RIGHT_WARD = 23.0f;          // 이보다 왼쪽 / 오른쪽의 방은 병실
 
-void Room::Create(const glm::vec3& mn, const glm::vec3& mx, float floorY, float ceilingY) {
+void Room::Create(const glm::vec3& mn, const glm::vec3& mx, float floorY, float ceilingY,
+                  const Material& corridorFloor) {
     floorY_ = floorY;
     ceilingY_ = ceilingY;
 
@@ -37,8 +38,20 @@ void Room::Create(const glm::vec3& mn, const glm::vec3& mx, float floorY, float 
     addFloor(mn.x, CORRIDOR.y, mx.x, CORRIDOR.w);
     addFloor(WAITING.x, CORRIDOR.w, WAITING.z, mx.z);
     corridorCount_ = (GLsizei)verts.size() - floorCount_;
-    verts.insert(verts.end(), { c(mn.x, mn.z), c(mx.x, mx.z), c(mn.x, mx.z),
-                                c(mn.x, mn.z), c(mx.x, mn.z), c(mx.x, mx.z) });
+
+    auto addCeiling = [&](float x0, float z0, float x1, float z1) {
+        verts.insert(verts.end(), { c(x0, z0), c(x1, z1), c(x0, z1), c(x0, z0), c(x1, z0), c(x1, z1) });
+    };
+    GLsizei start = (GLsizei)verts.size();
+    addCeiling(mn.x, CORRIDOR.y, mx.x, CORRIDOR.w);              // 복도
+    addCeiling(LEFT_WARD, mn.z, RIGHT_WARD, CORRIDOR.y);         // 병실 사이
+    addCeiling(LEFT_WARD, CORRIDOR.w, RIGHT_WARD, mx.z);
+    ceilingCount_ = (GLsizei)verts.size() - start;
+    addCeiling(mn.x, mn.z, LEFT_WARD, CORRIDOR.y);               // 병실 네 곳
+    addCeiling(mn.x, CORRIDOR.w, LEFT_WARD, mx.z);
+    addCeiling(RIGHT_WARD, mn.z, mx.x, CORRIDOR.y);
+    addCeiling(RIGHT_WARD, CORRIDOR.w, mx.x, mx.z);
+    wardCount_ = (GLsizei)verts.size() - start - ceilingCount_;
 
     glGenVertexArrays(1, &vao_);
     glGenBuffers(1, &vbo_);
@@ -54,10 +67,11 @@ void Room::Create(const glm::vec3& mn, const glm::vec3& mx, float floorY, float 
     glBindVertexArray(0);
 
     floorTex_ = CreateGridTexture(glm::vec3(0.72f, 0.72f, 0.70f), glm::vec3(0.36f, 0.36f, 0.38f));
-    // 복도 바닥 #506caf (조명을 받으면 밝아지므로 그만큼 어둡게 만들어 둔다)
-    const glm::vec3 corridor = glm::vec3(0x50, 0x6c, 0xaf) / 255.0f * 0.77f;
-    corridorTex_ = CreateGridTexture(corridor, corridor * 0.5f);
     ceilingTex_ = CreateGridTexture(glm::vec3(0.80f, 0.80f, 0.80f), glm::vec3(0.45f, 0.45f, 0.47f));
+    // 재질의 반사광은 빼고, 반사광 때문에 밝아 보이던 만큼만 색에 더한다
+    glm::vec3 carpet = corridorFloor.Kd + corridorFloor.Ks * 0.14f;
+    corridorTex_ = CreateCarpetTexture(glm::pow(carpet, glm::vec3(1.0f / 2.2f)));      // linear -> sRGB
+    wardCeilingTex_ = CreateGridTexture(glm::vec3(0.0f), glm::vec3(0.22f));
 }
 
 void Room::SetupWalls(const Shader& shader) const {
@@ -79,9 +93,15 @@ void Room::Draw(const Shader& shader) const {
     glBindVertexArray(vao_);
     glBindTexture(GL_TEXTURE_2D, floorTex_);
     glDrawArrays(GL_TRIANGLES, 0, floorCount_);
+    GLint first = floorCount_ + corridorCount_;
+    glBindTexture(GL_TEXTURE_2D, ceilingTex_);
+    glDrawArrays(GL_TRIANGLES, first, ceilingCount_);
+    glBindTexture(GL_TEXTURE_2D, wardCeilingTex_);
+    glDrawArrays(GL_TRIANGLES, first + ceilingCount_, wardCount_);
+
+    // 복도 바닥 : 빛을 반사하지 않는 카펫
+    shader.SetVec3("Ks", glm::vec3(0.0f));
     glBindTexture(GL_TEXTURE_2D, corridorTex_);
     glDrawArrays(GL_TRIANGLES, floorCount_, corridorCount_);
-    glBindTexture(GL_TEXTURE_2D, ceilingTex_);
-    glDrawArrays(GL_TRIANGLES, floorCount_ + corridorCount_, 6);
     glBindVertexArray(0);
 }

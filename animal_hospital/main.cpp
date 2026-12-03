@@ -175,7 +175,9 @@ int main(int argc, char** argv) {
     model.Upload();
 
     Room room;
-    room.Create(model.boundsMin, model.boundsMax, camera.floorY, model.boundsMax.y);
+    int bed = model.FindMaterial("bed");      // 복도 바닥은 침대와 같은 색
+    room.Create(model.boundsMin, model.boundsMax, camera.floorY, model.boundsMax.y,
+                bed >= 0 ? model.materials[bed] : Material{});
 
     CollisionWorld world;
     world.Build(model.triangles, model.boundsMin, model.boundsMax, camera.floorY);

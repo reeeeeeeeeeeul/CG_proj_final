@@ -1,6 +1,7 @@
 #include "Texture.h"
 #include <wincodec.h>
 #include <vector>
+#include <random>
 #include <iostream>
 #include <cstring>
 
@@ -86,6 +87,41 @@ GLuint LoadTexture(const std::string& path) {
     return tex;
 }
 
+// 반복되는 정사각형 텍스처 업로드
+static GLuint UploadTile(const std::vector<unsigned char>& px, int size) {
+    GLuint tex;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 비스듬히 볼 때 먼 쪽 무늬가 뭉개지지 않게
+    if (GLEW_EXT_texture_filter_anisotropic)
+        glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 8.0f);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    return tex;
+}
+
+GLuint CreateCarpetTexture(const glm::vec3& color) {
+    const int SIZE = 256, TUFT = 4;      // TUFT : 털 뭉치 하나의 크기(픽셀)
+    std::mt19937 rng(1);
+    std::uniform_real_distribution<float> tuft(-0.09f, 0.09f), fiber(-0.06f, 0.06f);
+    std::vector<float> tufts((SIZE / TUFT) * (SIZE / TUFT));
+    for (float& t : tufts) t = tuft(rng);
+
+    std::vector<unsigned char> px((size_t)SIZE * SIZE * 4);
+    for (int y = 0; y < SIZE; ++y)
+        for (int x = 0; x < SIZE; ++x) {
+            float shade = 1.0f + tufts[(y / TUFT) * (SIZE / TUFT) + x / TUFT] + fiber(rng);
+            unsigned char* p = &px[((size_t)y * SIZE + x) * 4];
+            for (int k = 0; k < 3; ++k) p[k] = (unsigned char)(glm::clamp(color[k] * shade, 0.0f, 1.0f) * 255.0f);
+            p[3] = 255;
+        }
+    return UploadTile(px, SIZE);
+}
+
 GLuint CreateGridTexture(const glm::vec3& tile, const glm::vec3& line) {
     const int SIZE = 256, LINE = 5;      // 양쪽 가장자리 LINE 픽셀씩이 이어져 선이 된다
     std::vector<unsigned char> px((size_t)SIZE * SIZE * 4);
@@ -97,18 +133,5 @@ GLuint CreateGridTexture(const glm::vec3& tile, const glm::vec3& line) {
             for (int k = 0; k < 3; ++k) p[k] = (unsigned char)(c[k] * 255.0f);
             p[3] = 255;
         }
-
-    GLuint tex;
-    glGenTextures(1, &tex);
-    glBindTexture(GL_TEXTURE_2D, tex);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 비스듬히 볼 때 먼 쪽 격자선이 뭉개지지 않게
-    if (GLEW_EXT_texture_filter_anisotropic)
-        glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 8.0f);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, SIZE, SIZE, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
-    glGenerateMipmap(GL_TEXTURE_2D);
-    return tex;
+    return UploadTile(px, SIZE);
 }
