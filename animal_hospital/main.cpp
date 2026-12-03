@@ -13,6 +13,7 @@
 //    Collision.*     : 벽·가구 충돌 검사
 //    Outline.*       : 아웃라인 후처리 (shader/outline.*)
 //    Door.*          : 문 여닫기 (E 키)
+//    Character.*     : 정문에서 접수 창까지 걸어오는 캐릭터 (무작위 1명)
 //    Screenshot.*    : 화면 저장 (P 키)
 //    Utils.*         : 경로/문자열 보조 함수
 //
@@ -27,6 +28,7 @@
 #include "Camera.h"
 #include "Collision.h"
 #include "Door.h"
+#include "Character.h"
 #include "Lighting.h"
 #include "Outline.h"
 #include "Screenshot.h"
@@ -179,6 +181,9 @@ int main(int argc, char** argv) {
     Outline outline;
     if (!outline.Create()) return -1;
 
+    Character character;
+    bool hasCharacter = character.Create();
+
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_MULTISAMPLE);
     glDisable(GL_CULL_FACE);   // 벽이 한 장짜리 면이라 양면 모두 그린다
@@ -205,6 +210,7 @@ int main(int argc, char** argv) {
 
         camera.Update(window, dt, &world);
         doors.Update(dt, model, world, camera);
+        if (hasCharacter) character.Update(dt);
 
         outline.Begin(winW, winH, glm::vec3(0.55f, 0.70f, 0.85f));
 
@@ -217,6 +223,7 @@ int main(int argc, char** argv) {
         room.Draw(shader);
         lighting.Draw(shader);
         model.Draw(shader, false);
+        if (hasCharacter) character.Draw(shader);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);

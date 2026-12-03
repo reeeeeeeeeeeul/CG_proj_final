@@ -17,7 +17,8 @@ void main() {
     ObjectId = vId;
     vec4 wp = model * vec4(vPos, 1.0);
     FragPos = wp.xyz;
-    // model 은 이동 + y축 회전(문)뿐이라 법선도 같은 회전만 해 주면 된다.
+    // model 은 이동 + 회전 + 균일한 크기 조절뿐이라 법선도 같은 회전만 해 주면 된다
+    // (크기는 프래그먼트 셰이더에서 normalize 로 되돌린다).
     // (정점마다 inverse() 를 계산하면 느려진다)
     Normal = mat3(model) * vNormal;
     TexCoord = vTex;

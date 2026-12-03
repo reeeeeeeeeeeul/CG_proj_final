@@ -49,6 +49,7 @@ public:
     std::vector<DrawBatch> batches;
     std::vector<Triangle> triangles;    // 충돌 검사용 (parts 는 제외)
     glm::vec3 boundsMin{ 1e9f }, boundsMax{ -1e9f };
+    glm::mat4 transform{ 1.0f };        // 모델 전체에 적용할 변환 (캐릭터 이동 등)
 
     // partNames 에 있는 오브젝트는 parts 로 분리한다
     bool Load(const std::string& objPath, const std::vector<std::string>& partNames = {});

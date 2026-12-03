@@ -156,6 +156,7 @@
     <ClCompile Include="Lighting.cpp" />
     <ClCompile Include="Screenshot.cpp" />
     <ClCompile Include="Utils.cpp" />
+    <ClCompile Include="Character.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GLHeaders.h" />
@@ -170,6 +171,7 @@
     <ClInclude Include="Lighting.h" />
     <ClInclude Include="Screenshot.h" />
     <ClInclude Include="Utils.h" />
+    <ClInclude Include="Character.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="shader\phong.vert" />

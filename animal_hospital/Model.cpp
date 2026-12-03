@@ -13,13 +13,16 @@
 // ---------------------------------------------------------------------
 //  MTL
 // ---------------------------------------------------------------------
-static std::string ResolveTexturePath(const std::string& raw, const std::string& mtlDir) {
+static std::string ResolveTexturePath(const std::string& raw, const std::string& mtlPath) {
+    std::string mtlDir = DirOf(mtlPath);
+    std::string ext = raw.substr(raw.find_last_of('.') == std::string::npos ? raw.size() : raw.find_last_of('.'));
     std::string cands[] = {
         raw,                                         // 절대경로 그대로
         mtlDir + raw,
         mtlDir + BaseOf(raw),                        // resorce/ground.png
         mtlDir + "../../blender/" + BaseOf(raw),
         mtlDir + "../blender/" + BaseOf(raw),
+        mtlPath.substr(0, mtlPath.find_last_of('.')) + ext,   // character1.mtl → character1.png
     };
     for (auto& c : cands) if (FileExists(c)) return c;
     return "";
@@ -49,7 +52,7 @@ void Model::LoadMTL(const std::string& path) {
             std::string rest;
             std::getline(ss, rest);
             rest = Trim(rest);
-            cur->mapKd = ResolveTexturePath(rest, dir);
+            cur->mapKd = ResolveTexturePath(rest, path);
             if (cur->mapKd.empty()) std::cerr << "[MTL] 텍스처를 찾을 수 없음: " << rest << "\n";
         }
     }
@@ -270,7 +273,7 @@ void Model::Draw(const Shader& shader, bool transparentPass) const {
         bool transparent = m.d < 0.99f;
         if (transparent != transparentPass) continue;
 
-        shader.SetMat4("model", b.part >= 0 ? parts[b.part].transform : glm::mat4(1.0f));
+        shader.SetMat4("model", b.part >= 0 ? transform * parts[b.part].transform : transform);
         shader.SetVec3("Kd", m.Kd);
         shader.SetVec3("Ks", m.Ks);
         shader.SetFloat("shininess", std::max(m.Ns, 1.0f));
