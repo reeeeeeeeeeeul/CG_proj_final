@@ -11,11 +11,12 @@ public:
     float yaw = -90.0f;     // -90 = -z 방향을 바라봄
     float pitch = 0.0f;
     float fov = 60.0f;
+    float nearPlane = 0.1f, farPlane = 500.0f;
     bool flyMode = false;
 
     // 모델 단위 약 6.5 = 1m
     float floorY = 0.0f;
-    float eyeHeight = 10.0f;      // 바닥에서 눈까지
+    float eyeHeight = 6.7f;       // 바닥에서 눈까지
     float radius = 1.2f;          // 몸 반지름
     float walkSpeed = 11.0f;
     float runSpeed = 22.0f;

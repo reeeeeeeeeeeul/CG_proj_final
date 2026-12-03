@@ -1,11 +1,17 @@
 // =====================================================================
-//  Lighting.h : 조명 배치 (천장 아래 격자 형태의 점광원)
+//  Lighting.h : 천장 LED 패널 조명 (점광원 + 눈에 보이는 네모난 패널)
 // =====================================================================
 #pragma once
 #include "GLHeaders.h"
 #include "Shader.h"
-#include <vector>
 
-// 씬 범위 안 천장 아래에 cols x rows 개의 점광원을 놓고 셰이더에 전달
-std::vector<glm::vec3> SetupLights(const Shader& shader, const glm::vec3& sceneMin, const glm::vec3& sceneMax,
-                                   int cols = 4, int rows = 3);
+class Lighting {
+public:
+    // 방마다 패널을 배치하고 광원 위치를 셰이더에 전달
+    void Create(const Shader& shader, float ceilingY);
+    void Draw(const Shader& shader) const;
+
+private:
+    GLuint vao_ = 0, vbo_ = 0;       // 앞쪽 절반 : 테두리, 뒤쪽 절반 : 발광면
+    GLsizei half_ = 0;
+};

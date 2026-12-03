@@ -8,9 +8,10 @@
 //    Texture.*       : 이미지 → 텍스처
 //    Shader.*        : GLSL 파일 컴파일/링크, uniform 설정
 //    shader/phong.*  : Phong 조명 셰이더
-//    Lighting.*      : 점광원 배치
+//    Lighting.*      : 천장 LED 패널 조명
 //    Camera.*        : 1인칭 카메라 이동 / 시점
 //    Collision.*     : 벽·가구 충돌 검사
+//    Outline.*       : 아웃라인 후처리 (shader/outline.*)
 //    Door.*          : 문 여닫기 (E 키)
 //    Screenshot.*    : 화면 저장 (P 키)
 //    Utils.*         : 경로/문자열 보조 함수
@@ -27,6 +28,7 @@
 #include "Collision.h"
 #include "Door.h"
 #include "Lighting.h"
+#include "Outline.h"
 #include "Screenshot.h"
 #include "Utils.h"
 
@@ -82,7 +84,6 @@ GLFWwindow* CreateFullscreenWindow(const char* title) {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    glfwWindowHint(GLFW_SAMPLES, 4);   // 안티에일리어싱
 
     GLFWmonitor* monitor = glfwGetPrimaryMonitor();
     const GLFWvidmode* mode = glfwGetVideoMode(monitor);
@@ -162,7 +163,11 @@ int main(int argc, char** argv) {
     if (!shader.Load(vertPath, fragPath)) return -1;
     shader.Use();
     shader.SetInt("tex0", 0);
-    SetupLights(shader, model.boundsMin, model.boundsMax);
+    Lighting lighting;
+    lighting.Create(shader, model.boundsMax.y);
+
+    Outline outline;
+    if (!outline.Create()) return -1;
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_MULTISAMPLE);
@@ -182,6 +187,7 @@ int main(int argc, char** argv) {
         camera.Update(window, dt, &world);
         doors.Update(dt, model, world, camera);
 
+        outline.Begin(winW, winH);
         glClearColor(0.55f, 0.70f, 0.85f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -192,13 +198,17 @@ int main(int argc, char** argv) {
 
         // 불투명 → 반투명(유리) 순서로 그린다
         room.Draw(shader);
+        lighting.Draw(shader);
         model.Draw(shader, false);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
+        glColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);   // 유리 너머 물체의 아웃라인을 유지
         model.Draw(shader, true);
+        glColorMaski(1, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
+        outline.End(camera.nearPlane, camera.farPlane);
 
         ++frame;
         if (screenshotRequested) {

@@ -148,6 +148,7 @@
     <ClCompile Include="Model.cpp" />
     <ClCompile Include="Room.cpp" />
     <ClCompile Include="Door.cpp" />
+    <ClCompile Include="Outline.cpp" />
     <ClCompile Include="Texture.cpp" />
     <ClCompile Include="Shader.cpp" />
     <ClCompile Include="Camera.cpp" />
@@ -161,6 +162,7 @@
     <ClInclude Include="Model.h" />
     <ClInclude Include="Room.h" />
     <ClInclude Include="Door.h" />
+    <ClInclude Include="Outline.h" />
     <ClInclude Include="Texture.h" />
     <ClInclude Include="Shader.h" />
     <ClInclude Include="Camera.h" />
@@ -172,6 +174,8 @@
   <ItemGroup>
     <None Include="shader\phong.vert" />
     <None Include="shader\phong.frag" />
+    <None Include="shader\outline.vert" />
+    <None Include="shader\outline.frag" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

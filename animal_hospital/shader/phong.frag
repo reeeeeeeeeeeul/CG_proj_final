@@ -3,9 +3,10 @@
 in vec3 FragPos;
 in vec3 Normal;
 in vec2 TexCoord;
-out vec4 FragColor;
+layout (location = 0) out vec4 FragColor;
+layout (location = 1) out vec4 FragNormal;      // 아웃라인 검출용
 
-#define MAX_LIGHTS 12
+#define MAX_LIGHTS 16
 uniform int   numLights;
 uniform vec3  lightPos[MAX_LIGHTS];
 uniform vec3  lightColor;
@@ -19,8 +20,16 @@ uniform float shininess;
 uniform float alpha;
 uniform bool  useTexture;
 uniform sampler2D tex0;
+uniform bool  emissive;      // 스스로 빛나는 면 (LED 패널)
 
 void main() {
+    // 항상 보는 사람 쪽을 향하게 해서, 면이 뒤집힌 벽끼리도 같은 방향이 되게 한다
+    vec3 facing = normalize(Normal);
+    if (dot(facing, viewPos - FragPos) < 0.0) facing = -facing;
+    FragNormal = vec4(facing, 1.0);
+
+    if (emissive) { FragColor = vec4(Kd, 1.0); return; }
+
     vec3 base = Kd;
     if (useTexture) base = pow(texture(tex0, TexCoord).rgb, vec3(2.2));   // sRGB -> linear
 

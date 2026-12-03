@@ -2,17 +2,18 @@
 #include "Model.h"      // Vertex
 #include "Texture.h"
 
-// 격자 한 칸의 크기 (모델 단위 약 6.5 = 1m)
+// 바닥 격자 한 칸의 크기 (모델 단위 약 6.5 = 1m)
 static const float FLOOR_TILE = 4.0f;
-static const float CEILING_TILE = 6.0f;
 
 void Room::Create(const glm::vec3& mn, const glm::vec3& mx, float floorY, float ceilingY) {
     // 텍스처 좌표 = 위치 / 칸 크기 → GL_REPEAT 로 격자가 반복된다
-    auto vertex = [](float x, float y, float z, float ny, float tile) {
-        return Vertex{ glm::vec3(x, y, z), glm::vec3(0, ny, 0), glm::vec2(x, z) / tile };
+    auto f = [&](float x, float z) {
+        return Vertex{ glm::vec3(x, floorY, z), glm::vec3(0, 1, 0), glm::vec2(x, z) / FLOOR_TILE };
     };
-    auto f = [&](float x, float z) { return vertex(x, floorY, z, 1.0f, FLOOR_TILE); };
-    auto c = [&](float x, float z) { return vertex(x, ceilingY, z, -1.0f, CEILING_TILE); };
+    auto c = [&](float x, float z) {
+        glm::vec2 uv = glm::vec2(x - CEILING_X, z - CEILING_Z) / CEILING_TILE + 0.5f;
+        return Vertex{ glm::vec3(x, ceilingY, z), glm::vec3(0, -1, 0), uv };
+    };
 
     // 실내에서 보이는 쪽이 앞면(반시계 방향)
     const Vertex verts[12] = {

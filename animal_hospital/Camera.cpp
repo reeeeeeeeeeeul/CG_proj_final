@@ -13,7 +13,7 @@ glm::mat4 Camera::ViewMatrix() const {
 }
 
 glm::mat4 Camera::ProjectionMatrix(float aspect) const {
-    return glm::perspective(glm::radians(fov), aspect, 0.1f, 500.0f);
+    return glm::perspective(glm::radians(fov), aspect, nearPlane, farPlane);
 }
 
 void Camera::OnMouseMove(float dx, float dy) {
@@ -34,7 +34,7 @@ void Camera::ToggleFlyMode() {
 // 사람 몸을 무릎 / 허리 / 머리 3개의 구로 근사
 bool Camera::BodyCollides(const glm::vec3& eye, const CollisionWorld& world) const {
     float feet = eye.y - eyeHeight;
-    const float heights[3] = { 2.6f, 6.5f, eyeHeight - 0.3f };
+    const float heights[3] = { 2.6f, (2.6f + eyeHeight) * 0.5f, eyeHeight - 0.3f };
     for (float h : heights)
         if (world.SphereHits(glm::vec3(eye.x, feet + h, eye.z), radius)) return true;
     return false;
