@@ -12,8 +12,8 @@ class Platform {
 public:
     static constexpr float HEIGHT = 4.2f;                // 윗단 높이
     static constexpr float STEP_HEIGHT = 2.1f;           // 아랫단 높이
-    static constexpr float X0 = -8.3f, X1 = -3.3f, X2 = 0.7f;      // 창틀 앞 [X0 윗단 X1 아랫단 X2] 대기실
-    static constexpr float Z0 = -60.0f, Z1 = -54.0f;     // 창의 가운데
+    static constexpr float X0 = -8.3f, X1 = -4.7f, X2 = -1.9f;      // 창틀 앞 [X0 윗단 X1 아랫단 X2] 대기실
+    static constexpr float Z0 = -59.0f, Z1 = -55.0f;     // 창의 가운데
 
     void Create(CollisionWorld& world);
     void Draw(const Shader& shader) const { model_.Draw(shader, false); }

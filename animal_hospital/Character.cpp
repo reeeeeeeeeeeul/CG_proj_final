@@ -20,9 +20,9 @@ static const GLuint OUTLINE_ID = 1000;           // 아웃라인용 물체 번�
 static const glm::vec3 ENTER_PATH[] = {
     { 0.0f, 0.0f, -19.0f },
     { 0.0f, 0.0f, -46.0f },
-    { 3.2f, 0.0f, -57.0f },
-    { -1.3f, Platform::STEP_HEIGHT, -57.0f },
-    { -5.9f, Platform::HEIGHT, -57.0f },
+    { Platform::X2 + 2.4f, 0.0f, -57.0f },
+    { Platform::X1 + 1.8f, Platform::STEP_HEIGHT, -57.0f },
+    { Platform::X0 + 1.9f, Platform::HEIGHT, -57.0f },
 };
 static const int ENTER_COUNT = sizeof(ENTER_PATH) / sizeof(ENTER_PATH[0]);
 static const glm::vec3 EXIT_POINT(0.0f, 0.0f, -15.0f);     // 정문 바깥 (여기에 닿으면 사라진다)
