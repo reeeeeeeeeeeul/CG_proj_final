@@ -16,6 +16,8 @@
 //    Character.*     : 정문에서 접수 창까지 걸어오는 손님 (무작위, 나가면 다음 손님)
 //    Shutter.*       : 접수 창 셔터 + 접수실 안 버튼 (E 키)
 //    Platform.*      : 접수 창 앞 발판 (손님이 뛰어올라 선다)
+//    Sanity.*        : 정신력 (100 에서 5초마다 1씩 감소)
+//    Hud.*           : 화면 오른쪽 아래 정신력 아이콘 + 숫자 (shader/hud.*)
 //    Screenshot.*    : 화면 저장 (P 키)
 //    Utils.*         : 경로/문자열 보조 함수
 //
@@ -36,6 +38,8 @@
 #include "Lighting.h"
 #include "Outline.h"
 #include "Screenshot.h"
+#include "Sanity.h"
+#include "Hud.h"
 #include "Utils.h"
 
 #include <iostream>
@@ -203,6 +207,10 @@ int main(int argc, char** argv) {
     Platform platform;
     platform.Create(world);
 
+    Sanity sanity;
+    Hud hud;
+    if (!hud.Create()) return -1;
+
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_MULTISAMPLE);
     glDisable(GL_CULL_FACE);   // 벽이 한 장짜리 면이라 양면 모두 그린다
@@ -232,6 +240,7 @@ int main(int argc, char** argv) {
         // 새 손님이 들어오기 시작하면 셔터를 다시 올린다
         if (hasCharacter && character.Update(dt)) shutter.Open();
         shutter.Update(dt);
+        sanity.Update(dt);
 
         outline.Begin(winW, winH, glm::vec3(0.55f, 0.70f, 0.85f));
 
@@ -258,6 +267,7 @@ int main(int argc, char** argv) {
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
         outline.End(camera.nearPlane, camera.farPlane);
+        hud.Draw(winW, winH, sanity.Value());     // 3D 장면 위에 2D 정보를 겹쳐 그린다
 
         ++frame;
         if (screenshotRequested) {
