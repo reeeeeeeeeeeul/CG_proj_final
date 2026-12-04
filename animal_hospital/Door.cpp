@@ -17,7 +17,9 @@ const std::vector<std::string>& DoorSystem::ObjectNames() {
 }
 
 void DoorSystem::Create(const Model& model, CollisionWorld& world) {
-    for (int i = 0; i < (int)model.parts.size(); ++i) {
+    for (auto& name : ObjectNames()) {
+        int i = model.FindPart(name);      // parts 에는 문 말고 다른 물체(커피잔 등)도 있다
+        if (i < 0) continue;
         const ModelPart& p = model.parts[i];
         if (p.boundsMin.x > p.boundsMax.x) {
             std::cerr << "[문] 모델에서 찾을 수 없음: " << p.name << "\n";

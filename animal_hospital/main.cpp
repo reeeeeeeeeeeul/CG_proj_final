@@ -17,6 +17,7 @@
 //    Shutter.*       : 접수 창 셔터 + 접수실 안 버튼 (E 키)
 //    Platform.*      : 접수 창 앞 발판 (손님이 뛰어올라 선다)
 //    Sanity.*        : 정신력 (100 에서 5초마다 1씩 감소)
+//    Coffee.*        : 접수실 커피 (E 키로 마시면 정신력 +15, 잔 3개)
 //    Hud.*           : 화면 오른쪽 아래 정신력 아이콘 + 숫자 (shader/hud.*)
 //    Screenshot.*    : 화면 저장 (P 키)
 //    Utils.*         : 경로/문자열 보조 함수
@@ -40,6 +41,7 @@
 #include "Screenshot.h"
 #include "Sanity.h"
 #include "Hud.h"
+#include "Coffee.h"
 #include "Utils.h"
 
 #include <iostream>
@@ -64,6 +66,8 @@ DoorSystem doors;
 Character character;
 bool hasCharacter = false;
 Shutter shutter;
+Sanity sanity;
+Coffee coffee;
 int winW = 1280, winH = 720;
 bool firstMouse = true;
 double lastX = 0, lastY = 0;
@@ -77,12 +81,12 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     switch (key) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
     case GLFW_KEY_E:
-        // 접수실 안에서 버튼을 바라보면 버튼, 아니면 문
+        // 바라보는 대상에 따라 : 셔터 버튼 → 커피 → 문 순서로 확인
         if (shutter.ButtonInReach(camera)) {
             std::cout << "[버튼] 눌림\n";
             if (hasCharacter && shutter.Close()) character.Leave();
         }
-        else doors.Toggle(camera);
+        else if (!coffee.TryDrink(camera, sanity)) doors.Toggle(camera);
         break;
     case GLFW_KEY_F:      camera.ToggleFlyMode(); break;
     case GLFW_KEY_P:      screenshotRequested = true; break;
@@ -177,7 +181,10 @@ int main(int argc, char** argv) {
 
     //--- 모델 / 충돌 / 셰이더 / 조명
     Model model;
-    if (!model.Load(objPath, DoorSystem::ObjectNames())) { std::cerr << "OBJ 로딩 실패\n"; return -1; }
+    // 문과 커피잔은 따로 움직이거나 숨길 수 있게 parts 로 분리한다
+    std::vector<std::string> partNames = DoorSystem::ObjectNames();
+    partNames.insert(partNames.end(), Coffee::ObjectNames().begin(), Coffee::ObjectNames().end());
+    if (!model.Load(objPath, partNames)) { std::cerr << "OBJ 로딩 실패\n"; return -1; }
     model.Upload();
 
     Room room;
@@ -207,7 +214,7 @@ int main(int argc, char** argv) {
     Platform platform;
     platform.Create(world);
 
-    Sanity sanity;
+    coffee.Create(model);
     Hud hud;
     if (!hud.Create()) return -1;
 

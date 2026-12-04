@@ -156,6 +156,7 @@
     <ClCompile Include="Lighting.cpp" />
     <ClCompile Include="Screenshot.cpp" />
     <ClCompile Include="Utils.cpp" />
+    <ClCompile Include="Coffee.cpp" />
     <ClCompile Include="Sanity.cpp" />
     <ClCompile Include="Hud.cpp" />
     <ClCompile Include="Character.cpp" />
@@ -175,6 +176,7 @@
     <ClInclude Include="Lighting.h" />
     <ClInclude Include="Screenshot.h" />
     <ClInclude Include="Utils.h" />
+    <ClInclude Include="Coffee.h" />
     <ClInclude Include="Sanity.h" />
     <ClInclude Include="Hud.h" />
     <ClInclude Include="Character.h" />

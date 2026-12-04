@@ -270,9 +270,16 @@ void Model::Upload() {
         if (!m.mapKd.empty()) m.tex = LoadTexture(m.mapKd);
 }
 
+int Model::FindPart(const std::string& name) const {
+    for (size_t i = 0; i < parts.size(); ++i)
+        if (parts[i].name == name) return (int)i;
+    return -1;
+}
+
 void Model::Draw(const Shader& shader, bool transparentPass) const {
     static const Material defaultMat;
     for (const auto& b : batches) {
+        if (b.part >= 0 && !parts[b.part].visible) continue;
         const Material& m = b.mat >= 0 ? materials[b.mat] : defaultMat;
         bool transparent = m.d < 0.99f;
         if (transparent != transparentPass) continue;

@@ -1,4 +1,9 @@
 #include "Sanity.h"
+#include <algorithm>
+
+void Sanity::Recover(int amount) {
+    value_ = std::min(value_ + amount, MAX);
+}
 
 void Sanity::Update(float dt) {
     if (value_ <= 0) return;

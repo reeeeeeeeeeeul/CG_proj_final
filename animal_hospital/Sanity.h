@@ -9,6 +9,7 @@ public:
     static constexpr float DRAIN_INTERVAL = 5.0f;   // 몇 초마다 1씩 줄어드는지
 
     void Update(float dt);
+    void Recover(int amount);       // 회복 (최대 MAX)
     int Value() const { return value_; }
 
 private:

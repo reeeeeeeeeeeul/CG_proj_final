@@ -36,10 +36,11 @@ struct Triangle {
     glm::vec3 a, b, c;
 };
 
-// 따로 움직일 수 있는 오브젝트 (문 등)
+// 따로 움직이거나 숨길 수 있는 오브젝트 (문, 커피잔 등)
 struct ModelPart {
     std::string name;
     glm::mat4 transform{ 1.0f };
+    bool visible = true;                // false 면 그리지 않는다
     glm::vec3 boundsMin{ 1e9f }, boundsMax{ -1e9f };
 };
 
@@ -58,6 +59,7 @@ public:
     // transparentPass = false : 불투명 재질만, true : 반투명 재질만
     void Draw(const Shader& shader, bool transparentPass) const;
     int FindMaterial(const std::string& name) const;      // 없으면 -1
+    int FindPart(const std::string& name) const;          // 없으면 -1
 
 private:
     void LoadMTL(const std::string& path);
