@@ -178,6 +178,7 @@ bool Character::Leave() {
     guest_.next = 1;
     guest_.jumpTime = 0.0f;
     state_ = State::Leaving;
+    if (mimic_) ++mimicsHandled_;   // 미믹을 내보내도 환자 한 명을 받은 것으로 친다
     std::cout << "[손님] 퇴장\n";
     return true;
 }
@@ -216,7 +217,9 @@ bool Character::Admit() {
     // 미믹을 들이려 하면 그 자리에서 사라지고 바로 다음 손님이 들어온다
     if (mimic_) {
         std::cout << "[손님] 미믹이었다! 그 자리에서 사라졌다\n";
-        Spawn();
+        ++mimicsHandled_;           // 미믹도 환자 한 명을 받은 것으로 친다
+        if (WardsFull()) state_ = State::Gone;
+        else Spawn();
         return true;
     }
 
@@ -263,8 +266,10 @@ bool Character::Admit() {
     return true;
 }
 
-bool Character::WardsFull() const { return (int)patients_.size() >= WARD_COUNT; }
-int Character::RemainingPatients() const { return WARD_COUNT - (int)patients_.size(); }
+// 받은 환자 = 병실에 들어간 환자 + 돌려보낸(또는 사라진) 미믹
+int Character::Handled() const { return (int)patients_.size() + mimicsHandled_; }
+bool Character::WardsFull() const { return Handled() >= WARD_COUNT; }
+int Character::RemainingPatients() const { return WARD_COUNT - Handled(); }
 
 bool Character::Walk(Walker& w, float dt, bool turn) {
     if (w.next >= (int)w.path.size()) return true;
@@ -421,6 +426,7 @@ bool Character::AllTreated() const {
 void Character::NewDay() {
     patients_.clear();
     effects_.clear();
+    mimicsHandled_ = 0;
     state_ = State::Gone;       // 잠시 뒤 첫 손님이 정문에 선다
     goneTime_ = 0.0f;
 }

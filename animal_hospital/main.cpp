@@ -121,8 +121,10 @@ void StartNewDay() {
     paperwork.Reset();
     Camera start;
     camera.position = start.position;
+    camera.position.y = camera.floorY + camera.eyeHeight;   // 기본값(11)이 아니라 처음 시작할 때와 같은 눈높이
     camera.yaw = start.yaw;
     camera.pitch = start.pitch;
+    if (camera.flyMode) camera.ToggleFlyMode();             // 비행 모드였으면 걷기로 되돌린다
 }
 
 // ---------------------------------------------------------------------

@@ -32,9 +32,9 @@ public:
     bool TryTreat(const Camera& camera, Items& items);
     int AimedPatient(const Camera& camera) const;   // 바라보는 치료 전 환자 (없으면 -1)
 
-    // 병실 4개가 모두 차고 모두 치료했는지 (하루 끝)
+    // 환자 4명(미믹 포함)을 모두 받고, 병실의 환자를 모두 치료했는지 (하루 끝)
     bool AllTreated() const;
-    // 아직 받아야 할 환자 수 (병실 4개 - 들어간 환자)
+    // 아직 받아야 할 환자 수 (4 - 병실에 들어간 환자 - 미믹)
     int RemainingPatients() const;
     // 다음 날 : 환자와 손님을 모두 비우고 처음부터 다시 받는다
     void NewDay();
@@ -85,7 +85,8 @@ private:
         bool inBed = false;
     };
 
-    bool WardsFull() const;             // 병실 4개가 모두 찼는지
+    int Handled() const;                // 오늘 받은 환자 수 (병실에 들어간 환자 + 미믹)
+    bool WardsFull() const;             // 오늘 받을 환자 4명을 모두 받았는지 (미믹 포함)
     void Spawn();                       // 무작위 손님을 정문에 세운다
     // 한 프레임 걷는다. turn 이면 가는 방향으로 몸을 돌린다. 마지막 지점에 닿으면 true
     static bool Walk(Walker& w, float dt, bool turn);
@@ -98,6 +99,7 @@ private:
     bool photoMimic_ = false;           // 미믹 단서 1 : 사진이 이상함
     int idCard_ = 0;                    // 미믹 단서 2 : 신분증이 이상함 (1, 2)
     float goneTime_ = 0.0f;             // 나간 뒤 지난 시간
+    int mimicsHandled_ = 0;             // 오늘 돌려보내거나 사라진 미믹 수 (환자 수에 넣는다)
     float waitTime_ = 0.0f;             // 창 앞에 선 뒤 지난 시간 (신분증 제출)
     std::vector<Patient> patients_;     // 병실에 들어간 (들어가는 중인) 환자들
     GLuint screenVao_ = 0, screenVbo_ = 0;  // 모니터 화면용 가운데 원점 사각형
