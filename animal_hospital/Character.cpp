@@ -1,6 +1,7 @@
 #include "Character.h"
 #include "Platform.h"
 #include "Utils.h"
+#include "Texture.h"
 #include <iostream>
 #include <string>
 #include <cstdlib>
@@ -31,23 +32,38 @@ static const glm::vec3 EXIT_POINT(0.0f, 0.0f, -15.0f);     // 정문 바깥 (여
 
 // 병실 : 문 가운데 (Cube.014 / 025 / 026 / 027), 침대 발치 옆 자리,
 //        누웠을 때 발 위치 (매트리스 윗면 3.5 + 몸 두께의 절반), 누울 때 바라보는 방향 (머리가 베개 쪽으로 가게)
+//        머리 위 모니터 화면 가운데 (tv ~ tv.003 의 앞면에서 살짝 띄움), 화면이 바라보는 방향
 struct Ward {
     glm::vec3 door;
     glm::vec3 spot;
     glm::vec3 bed;
     float lieAngle;
+    glm::vec3 screen;
+    float screenAngle;
 };
 static const float BED_Y = 3.5f + 0.83f * SCALE;
 // 환자는 이 순서대로 빈 병실을 채운다 : 오른쪽 위 → 오른쪽 아래 → 왼쪽 위 → 왼쪽 아래
 static const Ward WARDS[] = {
-    { { 40.05f, 0.0f, -68.4f },   { 40.5f, 0.0f, -60.5f },   { 33.5f, BED_Y, -60.5f },    90.0f },  // 오른쪽 위 (bed.003)
-    { { 40.05f, 0.0f, -84.65f },  { 40.5f, 0.0f, -92.85f },  { 33.5f, BED_Y, -92.85f },   90.0f },  // 오른쪽 아래 (bed.004)
-    { { -54.18f, 0.0f, -68.4f },  { -53.5f, 0.0f, -60.5f },  { -47.4f, BED_Y, -60.5f },  -90.0f },  // 왼쪽 위 (bed.002)
-    { { -54.18f, 0.0f, -84.65f }, { -53.5f, 0.0f, -92.85f }, { -47.4f, BED_Y, -92.85f }, -90.0f },  // 왼쪽 아래 (bed.001)
+    { { 40.05f, 0.0f, -68.4f },   { 40.5f, 0.0f, -60.5f },   { 33.5f, BED_Y, -60.5f },    90.0f, { 24.06f, 8.32f, -60.02f },   90.0f },  // 오른쪽 위 (bed.003, tv.002)
+    { { 40.05f, 0.0f, -84.65f },  { 40.5f, 0.0f, -92.85f },  { 33.5f, BED_Y, -92.85f },   90.0f, { 24.04f, 8.32f, -93.32f },   90.0f },  // 오른쪽 아래 (bed.004, tv.003)
+    { { -54.18f, 0.0f, -68.4f },  { -53.5f, 0.0f, -60.5f },  { -47.4f, BED_Y, -60.5f },  -90.0f, { -38.30f, 8.32f, -60.02f }, -90.0f },  // 왼쪽 위 (bed.002, tv)
+    { { -54.18f, 0.0f, -84.65f }, { -53.5f, 0.0f, -92.85f }, { -47.4f, BED_Y, -92.85f }, -90.0f, { -38.29f, 8.32f, -93.32f }, -90.0f },  // 왼쪽 아래 (bed.001, tv.001)
 };
 static const int WARD_COUNT = sizeof(WARDS) / sizeof(WARDS[0]);
 static const float CORRIDOR_Z = -76.5f;        // 병실들 사이 복도 가운데
 static const float DOOR_OPEN_DIST = 8.0f;      // 문까지 이 거리 안에 오면 문을 연다
+
+// 모니터 화면 크기 (TV 테두리 안쪽), 약 그림 / 치료 완료 그림 크기
+static const glm::vec2 SCREEN_SIZE(8.6f, 5.6f);
+static const float SCREEN_ITEM = 4.4f;
+static const float SCREEN_DONE = 4.8f;
+static const glm::vec3 SCREEN_COLOR(0.03f, 0.06f, 0.10f);   // 꺼진 듯 어두운 화면 바탕
+static const GLuint SCREEN_ID = 3000;                       // 아웃라인용 물체 번호 (+ 병실 번호)
+static const GLuint SCREEN_CONTENT_ID = 3100;
+
+// 누운 환자를 치료할 수 있는 거리와 조준
+static const float TREAT_REACH = 12.0f;
+static const float TREAT_AIM = 0.85f;
 
 // 접수실 안에서 손님을 들여보낼 수 있는 거리와 조준 (바라보는 방향과 손님 방향의 cos 값)
 static const float REACH = 12.0f;
@@ -74,6 +90,31 @@ bool Character::Create() {
             for (auto& v : b.verts) v.id = OUTLINE_ID;
         models_[i].Upload();
     }
+
+    // 모니터 화면 : 가운데가 원점인 1 x 1 사각형 (앞면 +z)
+    const glm::vec3 n(0, 0, 1);
+    const Vertex quad[6] = {
+        { { -0.5f, -0.5f, 0 }, n, { 0, 0 } }, { { 0.5f, -0.5f, 0 }, n, { 1, 0 } }, { { 0.5f, 0.5f, 0 }, n, { 1, 1 } },
+        { { -0.5f, -0.5f, 0 }, n, { 0, 0 } }, { { 0.5f, 0.5f, 0 }, n, { 1, 1 } }, { { -0.5f, 0.5f, 0 }, n, { 0, 1 } },
+    };
+    glGenVertexArrays(1, &screenVao_);
+    glGenBuffers(1, &screenVbo_);
+    glBindVertexArray(screenVao_);
+    glBindBuffer(GL_ARRAY_BUFFER, screenVbo_);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, pos));
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, nor));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, uv));
+    glEnableVertexAttribArray(2);
+    glBindVertexArray(0);       // 3번(물체 번호)은 그릴 때마다 glVertexAttribI4ui 로 정한다
+
+    // 치료 완료 그림 (resorce/success.png)
+    std::string done = FindAsset("resorce/success.png");
+    if (!done.empty()) doneTex_ = LoadTexture(done);
+    if (!doneTex_) std::cerr << "[모니터] resorce/success.png 를 불러올 수 없음\n";
+
     Spawn();
     return true;
 }
@@ -154,6 +195,7 @@ bool Character::Admit() {
     Patient p;
     p.ward = free[0];
     p.mimic = mimic_;
+    p.need = rand() % Items::COLOR_COUNT;     // 모니터에 띄울 (치료에 필요한) 아이템
     p.body = guest_;
     const Ward& w = WARDS[p.ward];
 
@@ -271,6 +313,83 @@ void Character::DrawBody(const Shader& shader, const Walker& w, bool walking, fl
     Model& model = models_[w.model];
     model.transform = m;
     model.Draw(shader, false);
+}
+
+bool Character::TryTreat(const Camera& camera, Items& items) {
+    static const char* NAMES[Items::COLOR_COUNT] = { "구급상자(빨강)", "수액(파랑)", "캡슐 약(초록)", "반창고(흰색)" };
+    for (auto& p : patients_) {
+        if (!p.inBed || p.treated) continue;
+        const Ward& w = WARDS[p.ward];
+        // 누운 몸 가운데 (발에서 머리 쪽으로 조금) 또는 머리 위 모니터를 바라보고 있는지
+        float a = glm::radians(w.lieAngle);
+        glm::vec3 body = w.bed - glm::vec3(sin(a), 0.0f, cos(a)) * 2.5f;
+        bool looking = false;
+        for (const glm::vec3& target : { body, w.screen }) {
+            glm::vec3 to = target - camera.position;
+            float dist = glm::length(to);
+            looking = looking || (dist < TREAT_REACH && glm::dot(to / dist, camera.Front()) > TREAT_AIM);
+        }
+        if (!looking) continue;
+
+        if (items.HeldColor() == p.need) {
+            p.treated = true;
+            items.DropHeld();
+            std::cout << "[치료] 병실 " << p.ward + 1 << " 치료 완료\n";
+        }
+        else std::cout << "[치료] 병실 " << p.ward + 1 << " 환자에게 필요한 아이템 : " << NAMES[p.need] << "\n";
+        return true;
+    }
+    return false;
+}
+
+void Character::DrawMonitors(const Shader& shader, const Items& items) const {
+    // 조명 계산 없이 화면 색 그대로 (스스로 빛나는 면)
+    shader.SetInt("emissive", 1);
+    shader.SetInt("paintWalls", 0);
+    shader.SetFloat("alpha", 1.0f);
+    glActiveTexture(GL_TEXTURE0);
+    glBindVertexArray(screenVao_);
+
+    for (auto& p : patients_) {
+        if (!p.inBed) continue;
+        const Ward& w = WARDS[p.ward];
+        // T * R : 화면 가운데로 옮기고 앞면(+z)이 병실 쪽을 보게 돌린다
+        glm::mat4 base = glm::translate(glm::mat4(1.0f), w.screen);
+        base = glm::rotate(base, glm::radians(w.screenAngle), glm::vec3(0, 1, 0));
+
+        // 바탕
+        shader.SetInt("useTexture", 0);
+        shader.SetInt("cutout", 0);
+        shader.SetVec3("Kd", SCREEN_COLOR);
+        shader.SetMat4("model", glm::scale(base, glm::vec3(SCREEN_SIZE, 1.0f)));
+        glVertexAttribI4ui(3, SCREEN_ID + p.ward, 0, 0, 0);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+
+        // 그 앞에 약 그림 / 치료 완료 그림 (투명한 부분은 버린다)
+        glm::mat4 m = glm::translate(base, glm::vec3(0.0f, 0.0f, 0.03f));
+        if (p.treated) {
+            if (!doneTex_) continue;
+            m = glm::scale(m, glm::vec3(SCREEN_DONE, SCREEN_DONE, 1.0f));
+            shader.SetVec3("Kd", glm::vec3(1.0f));
+            glBindTexture(GL_TEXTURE_2D, doneTex_);
+        }
+        else {
+            m = glm::scale(m, glm::vec3(SCREEN_ITEM, SCREEN_ITEM, 1.0f));
+            shader.SetVec3("Kd", glm::vec3(1.0f));
+            glBindTexture(GL_TEXTURE_2D, items.Texture(p.need));
+        }
+        shader.SetInt("useTexture", 1);
+        shader.SetInt("cutout", 1);
+        shader.SetMat4("model", m);
+        glVertexAttribI4ui(3, SCREEN_CONTENT_ID + p.ward, 0, 0, 0);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+    }
+
+    glBindVertexArray(0);
+    glVertexAttribI4ui(3, 0, 0, 0, 0);
+    shader.SetInt("cutout", 0);
+    shader.SetInt("useTexture", 0);
+    shader.SetInt("emissive", 0);
 }
 
 void Character::Draw(const Shader& shader) {

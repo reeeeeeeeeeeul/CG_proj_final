@@ -90,7 +90,7 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
     case GLFW_KEY_E:
         // 사진이 떠 있으면 먼저 닫는다
-        // 그 외에는 바라보는 대상에 따라 : 카메라 → 파일 철 → 창 앞 손님(병실로 보내기) → 셔터 버튼 → 커피 → 선반 아이템 → 문 순서로 확인
+        // 그 외에는 바라보는 대상에 따라 : 카메라 → 파일 철 → 창 앞 손님(병실로 보내기) → 셔터 버튼 → 누운 환자(치료) → 커피 → 선반 아이템 → 문 순서로 확인
         if (photo.IsShowing()) photo.Close();
         else if (photo.CameraInReach(camera)) photo.Take(character);
         else if (photo.FileInReach(camera)) photo.ShowId(character);
@@ -109,6 +109,7 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
                 }
             }
         }
+        else if (hasCharacter && character.TryTreat(camera, items)) {}
         else if (coffee.TryDrink(camera, sanity)) {}
         else if (items.TryPickUp(camera)) {}
         else doors.Toggle(camera);
@@ -293,6 +294,7 @@ int main(int argc, char** argv) {
         shutter.Draw(shader);
         platform.Draw(shader);
         items.Draw(shader, camera);
+        if (hasCharacter) character.DrawMonitors(shader, items);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);

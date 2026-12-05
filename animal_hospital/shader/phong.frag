@@ -22,7 +22,7 @@ uniform float shininess;
 uniform float alpha;
 uniform bool  useTexture;
 uniform sampler2D tex0;
-uniform bool  emissive;      // 스스로 빛나는 면 (LED 패널)
+uniform bool  emissive;      // 스스로 빛나는 면 (LED 패널, 병실 모니터 화면)
 uniform bool  cutout;        // 텍스처의 투명한 부분은 그리지 않는다 (아이템 그림)
 
 // ---------------------------------------------------------------------
@@ -70,7 +70,12 @@ void main() {
     FragNormal = vec4(facing * 0.5 + 0.5, 1.0);   // 8비트 버퍼에 담기 위해 [-1,1] → [0,1]
     FragId = ObjectId;
 
-    if (emissive) { FragColor = vec4(Kd, 1.0); return; }
+    if (emissive) {
+        vec3 glow = Kd;
+        if (useTexture) glow *= texture(tex0, TexCoord).rgb;   // 모니터에 띄운 그림 / 글자
+        FragColor = vec4(glow, 1.0);
+        return;
+    }
 
     vec3 base = Kd;
     if (useTexture) base = pow(texture(tex0, TexCoord).rgb, vec3(2.2));   // sRGB -> linear

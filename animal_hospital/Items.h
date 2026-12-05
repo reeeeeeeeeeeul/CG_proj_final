@@ -18,6 +18,8 @@ public:
     void Draw(const Shader& shader, const Camera& camera) const;
 
     int HeldColor() const;          // 들고 있는 아이템 색 (없으면 -1)
+    void DropHeld() { held_ = -1; } // 손에 든 아이템을 쓴다 (치료에 사용)
+    GLuint Texture(int color) const { return tex_[color]; }
 
 private:
     struct Slot {

@@ -10,16 +10,23 @@
 #include "Shader.h"
 #include "Camera.h"
 #include "Door.h"
+#include "Items.h"
 #include <vector>
 
 class Character {
 public:
     // 캐릭터 모델을 모두 로딩 + 업로드하고 첫 손님을 들여보낸다. 실패하면 false
-    bool Create();
+    bool Create();      // (모니터에 띄울 치료 완료 그림 success.png 도 불러온다)
     // 새 손님이 막 들어오기 시작한 프레임에 true 를 돌려준다
     // 병실로 가는 환자는 병실 문 앞에서 doors 로 문을 열고, 침대에 누우면 닫는다
     bool Update(float dt, DoorSystem& doors);
     void Draw(const Shader& shader);
+    // 누운 환자 머리 위 모니터 : 필요한 약 그림, 치료가 끝나면 치료 완료 그림 (success.png)
+    void DrawMonitors(const Shader& shader, const Items& items) const;
+
+    // 누운 환자(또는 그 모니터)를 바라보고 있으면 E 를 이 환자에게 쓴다 (true).
+    // 손에 든 아이템이 모니터의 약과 같으면 치료하고 아이템을 쓴다
+    bool TryTreat(const Camera& camera, Items& items);
 
     // 밖으로 나가게 한다. 이미 나가는 중이거나 아무도 없으면 false
     bool Leave();
@@ -54,6 +61,8 @@ private:
         Walker body;
         int ward = 0;                   // 병실 번호 (0 ~ 3)
         bool mimic = false;
+        int need = 0;                   // 치료에 필요한 아이템 (Items::Color)
+        bool treated = false;           // 치료 완료
         float lie = 0.0f;               // 0 = 서 있음, 1 = 침대에 누움
         bool inBed = false;
     };
@@ -72,4 +81,6 @@ private:
     int idCard_ = 0;                    // 미믹 단서 2 : 신분증이 이상함 (1, 2)
     float goneTime_ = 0.0f;             // 나간 뒤 지난 시간
     std::vector<Patient> patients_;     // 병실에 들어간 (들어가는 중인) 환자들
+    GLuint screenVao_ = 0, screenVbo_ = 0;  // 모니터 화면용 가운데 원점 사각형
+    GLuint doneTex_ = 0;                // 치료 완료 그림 (success.png)
 };
