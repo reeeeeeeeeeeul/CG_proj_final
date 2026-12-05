@@ -45,12 +45,16 @@ public:
     // 플레이어가 접수실 안에서 창 앞 손님을 바라보고 있고 손이 닿는 거리인지
     bool InReach(const Camera& camera) const;
     // E 표시 : 손이 닿는 거리 안의 상호작용 창 앞 손님과 치료 전 환자 위치를 out 에 더한다 (바라보지 않아도)
-    void AddPrompts(const Camera& camera, std::vector<Prompt>& out) const;
+    // hasDocument : 입원 서류를 들고 있는지 (없으면 손님 옆에 "입원 서류 필요" 라고 적는다)
+    void AddPrompts(const Camera& camera, bool hasDocument, std::vector<Prompt>& out) const;
     // 창 앞 손님을 빈 병실로 들여보내고 바로 다음 손님을 부른다 (병실이 모두 차면 더 부르지 않는다). 기다리는 손님이 없거나 병실이 꽉 찼으면 false
     // 미믹이면 병실로 가지 않고 그 자리에서 사라진다 (정신력 감소는 부르는 쪽에서)
     bool Admit();
 
     bool IsWaiting() const { return state_ == State::Waiting; }   // 창 앞에서 기다리는 중
+    bool IdSubmitted() const;                                      // 창 앞에서 신분증을 냈는지 (도착하고 잠시 뒤)
+    // 신분증을 내는 동작 진행도 : 0 = 막 창 앞에 섬, 1 = 신분증이 접수대에 놓임. 창 앞에 없으면 -1
+    float SubmitProgress() const;
     int Index() const { return guest_.model; }                     // 0 ~ 4 (character1 ~ 5)
     bool IsMimic() const { return mimic_; }                        // 이번 손님이 미믹인지
     bool PhotoIsMimic() const { return photoMimic_; }              // 사진에 미믹 모습이 찍히는지
@@ -94,6 +98,7 @@ private:
     bool photoMimic_ = false;           // 미믹 단서 1 : 사진이 이상함
     int idCard_ = 0;                    // 미믹 단서 2 : 신분증이 이상함 (1, 2)
     float goneTime_ = 0.0f;             // 나간 뒤 지난 시간
+    float waitTime_ = 0.0f;             // 창 앞에 선 뒤 지난 시간 (신분증 제출)
     std::vector<Patient> patients_;     // 병실에 들어간 (들어가는 중인) 환자들
     GLuint screenVao_ = 0, screenVbo_ = 0;  // 모니터 화면용 가운데 원점 사각형
     GLuint doneTex_ = 0;                // 치료 완료 그림 (success.png)

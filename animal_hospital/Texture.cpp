@@ -4,6 +4,8 @@
 #include <random>
 #include <iostream>
 #include <cstring>
+#include <cmath>
+#include <algorithm>
 
 #pragma comment(lib, "windowscodecs.lib")
 #pragma comment(lib, "ole32.lib")
@@ -150,6 +152,78 @@ static GLuint UploadSprite(const unsigned char* px, int w, int h) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
     glGenerateMipmap(GL_TEXTURE_2D);
     return tex;
+}
+
+GLuint MakeDocumentTexture(const std::wstring& name) {
+    const int w = 360, h = 510;
+    HDC dc = CreateCompatibleDC(nullptr);
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = h;          // 아래쪽 행부터
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HGDIOBJ oldBmp = SelectObject(dc, bmp);
+
+    RECT all{ 0, 0, w, h };
+    HBRUSH paper = CreateSolidBrush(RGB(250, 248, 240));
+    FillRect(dc, &all, paper);
+    DeleteObject(paper);
+
+    // 왼쪽 위 : 이름
+    HFONT font = CreateFontW(-42, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                             CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Malgun Gothic");
+    HGDIOBJ oldFont = SelectObject(dc, font);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(20, 20, 20));
+    TextOutW(dc, 30, 26, name.c_str(), (int)name.size());
+    SIZE size{};
+    GetTextExtentPoint32W(dc, name.c_str(), (int)name.size(), &size);
+    HPEN line = CreatePen(PS_SOLID, 3, RGB(20, 20, 20));
+    HGDIOBJ oldPen = SelectObject(dc, line);
+    MoveToEx(dc, 30, 34 + size.cy, nullptr);
+    LineTo(dc, 30 + size.cx, 34 + size.cy);
+
+    // 나머지 : 단어처럼 끊긴 꼬불꼬불한 회색 줄 (이름마다 같은 모양이 되게 이름으로 난수를 정한다)
+    unsigned seed = 2166136261u;
+    for (wchar_t c : name) seed = (seed ^ (unsigned)c) * 16777619u;
+    auto rnd = [&](int lo, int hi) { seed = seed * 1664525u + 1013904223u; return lo + (int)((seed >> 8) % (unsigned)(hi - lo + 1)); };
+    HPEN ink = CreatePen(PS_SOLID, 2, RGB(120, 120, 125));
+    SelectObject(dc, ink);
+    for (int y = 120; y < h - 40; y += 30) {
+        int x = 30, end = (y + 30 >= h - 40 || rnd(0, 5) == 0) ? rnd(120, 250) : w - 30;
+        while (x < end - 20) {
+            int len = (std::min)(rnd(24, 80), end - x);
+            std::vector<POINT> pts;
+            float phase = (float)rnd(0, 100);
+            for (int px = 0; px <= len; px += 3)
+                pts.push_back({ x + px, y + (int)(sinf(px * 0.7f + phase) * 4.0f) + rnd(-1, 1) });
+            Polyline(dc, pts.data(), (int)pts.size());
+            x += len + rnd(10, 16);
+        }
+    }
+    GdiFlush();
+
+    std::vector<unsigned char> px((size_t)w * h * 4);
+    const unsigned char* src = (const unsigned char*)bits;      // BGRA
+    for (size_t i = 0; i < (size_t)w * h; ++i) {
+        px[i * 4 + 0] = src[i * 4 + 2];
+        px[i * 4 + 1] = src[i * 4 + 1];
+        px[i * 4 + 2] = src[i * 4 + 0];
+        px[i * 4 + 3] = 255;
+    }
+    SelectObject(dc, oldPen);
+    SelectObject(dc, oldFont);
+    SelectObject(dc, oldBmp);
+    DeleteObject(line);
+    DeleteObject(ink);
+    DeleteObject(font);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+    return UploadSprite(px.data(), w, h);
 }
 
 void MakeDotText(GLuint& tex, const std::wstring& text, int cols, int rows, int fontPx, int dot) {

@@ -23,7 +23,7 @@ void Photo::AddPrompts(const Camera& camera, std::vector<Prompt>& out) const {
     const glm::vec3& eye = camera.position;
     if (eye.x > -9.1f || eye.x < -37.0f || eye.z < -67.9f || eye.z > -45.7f) return;   // 접수실 안에서만
     if (glm::length(CAMERA_POS - eye) < REACH) out.push_back({ CAMERA_POS, L"사진 찍기" });
-    if (glm::length(FILE_POS - eye) < REACH) out.push_back({ FILE_POS, L"신분증 보기" });
+    if (idReady_ && glm::length(FILE_POS - eye) < REACH) out.push_back({ FILE_POS, L"신분증 보기" });
 }
 
 static GLuint Load(const std::string& name) {
@@ -33,7 +33,75 @@ static GLuint Load(const std::string& name) {
     return tex;
 }
 
+// 신분증 카드 : 손님 손 → 창 너머 → 파일 철 위
+static const float CARD_SIZE = 1.66f;                            // 그림 한 변 (카드 자체는 약 1.4 x 0.9)
+static const glm::vec3 CARD_SHOW(-8.2f, 8.0f, -57.0f);           // 창 밖에서 얼굴 앞에 들어 보이는 자리
+static const float SHOW_SCALE = 1.4f;                             // 들어 보일 때는 크게 (접수실에서 잘 보이게)
+static const glm::vec3 CARD_OVER(-10.4f, 5.7f, -55.9f);          // 창을 넘어온 자리 (접수대 위)
+static const glm::vec3 CARD_DESK(-11.9f, 4.60f, -55.2f);         // 파일 철 위에 놓인 자리
+static const GLuint CARD_ID = 1006;                              // 아웃라인용 물체 번호
+
+void Photo::DrawIdCard(const Shader& shader, const Character& character) const {
+    float p = character.SubmitProgress();
+    int i = character.Index();
+    if (p < 0.0f || i < 0) return;
+
+    // 0 ~ 0.15 : 꺼내며 커진다, ~ 0.45 : 들어 보인다, ~ 0.75 : 창을 넘어온다, ~ 1 : 눕히며 내려놓는다
+    float scale = glm::smoothstep(0.03f, 0.15f, p);
+    float a = glm::smoothstep(0.45f, 0.75f, p), b = glm::smoothstep(0.75f, 1.0f, p);
+    glm::vec3 center = glm::mix(glm::mix(CARD_SHOW, CARD_OVER, a), CARD_DESK, b);
+    float tilt = glm::radians(70.0f * a + 20.0f * b);              // 0 = 세움 (안쪽을 봄), 90도 = 눕힘
+    if (scale <= 0.0f) return;
+
+    // 세웠을 때 안쪽(-x)을 보고, 눕히면 위쪽이 창 쪽(+x) → 접수실에서 보면 글자가 바로 보인다
+    float s = CARD_SIZE * scale * glm::mix(SHOW_SCALE, 1.0f, glm::max(a, b));
+    glm::vec3 x(0.0f, 0.0f, s);
+    glm::vec3 y = glm::vec3(sin(tilt), cos(tilt), 0.0f) * s;
+    glm::vec3 n(-cos(tilt), sin(tilt), 0.0f);
+    glm::mat4 m(1.0f);
+    m[0] = glm::vec4(x, 0.0f);
+    m[1] = glm::vec4(y, 0.0f);
+    m[2] = glm::vec4(n, 0.0f);
+    m[3] = glm::vec4(center - (x + y) * 0.5f, 1.0f);
+
+    shader.SetMat4("model", m);
+    shader.SetVec3("Kd", glm::vec3(1.0f));
+    shader.SetVec3("Ks", glm::vec3(0.1f));
+    shader.SetFloat("shininess", 16.0f);
+    shader.SetFloat("alpha", 1.0f);
+    shader.SetInt("emissive", 0);
+    shader.SetInt("paintWalls", 0);
+    shader.SetInt("useTexture", 1);
+    shader.SetInt("cutout", 1);                 // 카드 둘레의 투명한 부분은 버린다
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, id_[i][character.IdCard()]);
+    glBindVertexArray(cardVao_);
+    glVertexAttribI4ui(3, CARD_ID, 0, 0, 0);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glBindVertexArray(0);
+    glVertexAttribI4ui(3, 0, 0, 0, 0);
+    shader.SetInt("cutout", 0);
+}
+
 bool Photo::Create() {
+    struct V { glm::vec3 pos, nor; glm::vec2 uv; };
+    const V quad[6] = {
+        { {0, 0, 0}, {0, 0, 1}, {0, 0} }, { {1, 0, 0}, {0, 0, 1}, {1, 0} }, { {1, 1, 0}, {0, 0, 1}, {1, 1} },
+        { {0, 0, 0}, {0, 0, 1}, {0, 0} }, { {1, 1, 0}, {0, 0, 1}, {1, 1} }, { {0, 1, 0}, {0, 0, 1}, {0, 1} },
+    };
+    glGenVertexArrays(1, &cardVao_);
+    glGenBuffers(1, &cardVbo_);
+    glBindVertexArray(cardVao_);
+    glBindBuffer(GL_ARRAY_BUFFER, cardVbo_);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(V), (void*)offsetof(V, pos));
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(V), (void*)offsetof(V, nor));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(V), (void*)offsetof(V, uv));
+    glEnableVertexAttribArray(2);
+    glBindVertexArray(0);
+
     static const char* ID_SUFFIX[3] = { "_ID.png", "_ID_wrong1.png", "_ID_wrong2.png" };
     for (int i = 0; i < COUNT; ++i) {
         std::string base = "resorce/character" + std::to_string(i + 1);
@@ -47,7 +115,7 @@ bool Photo::Create() {
 }
 
 bool Photo::CameraInReach(const Camera& camera) const { return LookingAt(camera, CAMERA_POS); }
-bool Photo::FileInReach(const Camera& camera) const { return LookingAt(camera, FILE_POS); }
+bool Photo::FileInReach(const Camera& camera) const { return idReady_ && LookingAt(camera, FILE_POS); }
 
 bool Photo::Take(const Character& character) {
     if (!character.IsWaiting() || character.Index() < 0) {
@@ -61,8 +129,8 @@ bool Photo::Take(const Character& character) {
 }
 
 bool Photo::ShowId(const Character& character) {
-    if (!character.IsWaiting() || character.Index() < 0) {
-        std::cout << "[신분증] 창 앞에 손님이 없습니다\n";
+    if (!character.IdSubmitted() || character.Index() < 0) {
+        std::cout << "[신분증] 아직 낸 신분증이 없습니다\n";
         return false;
     }
     int i = character.Index();

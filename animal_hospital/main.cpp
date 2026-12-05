@@ -21,6 +21,7 @@
 //    Items.*         : 복도 선반 4개의 약품 아이템 (E 키로 집어 오른손에 든다)
 //    Photo.*         : 접수대 카메라(사진)와 파일 철(신분증)로 손님 확인 (정상 / 미믹 판별)
 //    Hud.*           : 정신력(왼쪽 아래 뇌 + %), E 표시, Day 메모지(위쪽 가운데), 페이드 (shader/hud.*, resorce/ui.png)
+//    Paperwork.*     : 입원 서류 (컴퓨터 로딩바 → 프린터 출력 → 들고 가야 병실로 보낼 수 있다)
 //    Monitor.*       : 사무실 컴퓨터 화면에 남은 환자 수 (도트 글자)
 //    Day.*           : 하루 시작 / 끝 (환자 4명을 모두 치료하면 페이드 아웃 → 다음 날, Day 1 ~ 3)
 //    Screenshot.*    : 화면 저장 (P 키)
@@ -47,6 +48,7 @@
 #include "Hud.h"
 #include "Day.h"
 #include "Monitor.h"
+#include "Paperwork.h"
 #include "Coffee.h"
 #include "Items.h"
 #include "Photo.h"
@@ -80,6 +82,7 @@ const int WRONG_REJECT_PENALTY = 50;   // 정상 손님을 내쫓았을 때 정�
 Coffee coffee;
 Items items;
 Photo photo;
+Paperwork paperwork;
 Day day;
 int winW = 1280, winH = 720;
 bool firstMouse = true;
@@ -92,7 +95,8 @@ std::vector<HudPrompt> InteractPrompts(const glm::mat4& viewProjection) {
     if (day.Busy() || photo.IsShowing()) return screen;
     std::vector<Prompt> world;
     photo.AddPrompts(camera, world);
-    if (hasCharacter) character.AddPrompts(camera, world);
+    if (hasCharacter) character.AddPrompts(camera, paperwork.Holding(), world);
+    paperwork.AddPrompts(camera, hasCharacter && character.IdSubmitted(), world);
     shutter.AddPrompts(camera, world);
     coffee.AddPrompts(camera, world);
     items.AddPrompts(camera, world);
@@ -114,6 +118,7 @@ void StartNewDay() {
     items.DropHeld();
     shutter.Open();
     photo.Close();
+    paperwork.Reset();
     Camera start;
     camera.position = start.position;
     camera.yaw = start.yaw;
@@ -130,22 +135,37 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     case GLFW_KEY_E:
         if (day.Busy()) break;      // 화면이 바뀌는 중에는 아무것도 하지 않는다
         // 사진이 떠 있으면 먼저 닫는다
-        // 그 외에는 바라보는 대상에 따라 : 카메라 → 파일 철 → 창 앞 손님(병실로 보내기) → 셔터 버튼 → 누운 환자(치료) → 커피 → 선반 아이템 → 문 순서로 확인
+        // 그 외에는 바라보는 대상에 따라 : 카메라 → 파일 철 → 컴퓨터(서류 출력) → 프린터 서류 → 창 앞 손님(병실로 보내기)
+        //   → 셔터 버튼 → 누운 환자(치료) → 커피 → 선반 아이템 → 문 순서로 확인
         if (photo.IsShowing()) photo.Close();
         else if (photo.CameraInReach(camera)) photo.Take(character);
         else if (photo.FileInReach(camera)) photo.ShowId(character);
+        else if (hasCharacter && paperwork.ComputerInReach(camera)) {
+            if (!character.IdSubmitted()) std::cout << "[서류] 신분증을 낸 손님이 없습니다\n";
+            else paperwork.StartPrint(character.Index());
+        }
+        else if (paperwork.PaperInReach(camera)) paperwork.PickUp();
         else if (hasCharacter && character.InReach(camera)) {
-            // Admit 하면 다음 손님으로 바뀌므로 미믹인지 먼저 확인해 둔다
-            bool mimic = character.IsMimic();
-            if (character.Admit() && mimic) sanity.Damage(MIMIC_PENALTY);
+            if (!paperwork.Holding()) std::cout << "[서류] 입원 서류를 출력해서 들고 와야 합니다\n";
+            else {
+                // Admit 하면 다음 손님으로 바뀌므로 미믹인지 먼저 확인해 둔다
+                bool mimic = character.IsMimic();
+                if (character.Admit()) {
+                    paperwork.Reset();      // 서류는 손님에게 건넨다
+                    if (mimic) sanity.Damage(MIMIC_PENALTY);
+                }
+            }
         }
         else if (shutter.ButtonInReach(camera)) {
             std::cout << "[버튼] 눌림\n";
             if (hasCharacter && shutter.Close()) {
                 bool normal = !character.IsMimic();
-                if (character.Leave() && normal) {
-                    std::cout << "[손님] 정상 손님을 내쫓았다\n";
-                    sanity.Damage(WRONG_REJECT_PENALTY);
+                if (character.Leave()) {
+                    paperwork.Reset();      // 내쫓은 손님의 서류는 버린다
+                    if (normal) {
+                        std::cout << "[손님] 정상 손님을 내쫓았다\n";
+                        sanity.Damage(WRONG_REJECT_PENALTY);
+                    }
                 }
             }
         }
@@ -287,6 +307,7 @@ int main(int argc, char** argv) {
     if (!hud.Create()) return -1;
     OfficeMonitor monitor;
     monitor.Create();
+    paperwork.Create();
     day.Start(autoShot.empty());    // 확인용 스크린샷은 Day 1 화면 없이 바로 찍는다
 
     glEnable(GL_DEPTH_TEST);
@@ -317,7 +338,13 @@ int main(int argc, char** argv) {
         if (!day.Busy()) camera.Update(window, dt, &world);     // 화면이 바뀌는 중에는 움직이지 않는다
         doors.Update(dt, model, world, camera);
         // 새 손님이 들어오기 시작하면 셔터를 다시 올린다
-        if (hasCharacter && character.Update(dt, doors)) shutter.Open();
+        if (hasCharacter && character.Update(dt, doors)) {
+            shutter.Open();
+            paperwork.Reset();
+        }
+        paperwork.Update(dt);
+        bool idReady = hasCharacter && character.IdSubmitted();
+        photo.SetIdReady(idReady);
         shutter.Update(dt);
         if (!day.Busy()) sanity.Update(dt);
 
@@ -346,6 +373,8 @@ int main(int argc, char** argv) {
             monitor.SetText(remaining > 0 ? L"환자수 : " + std::to_wstring(remaining) : std::wstring(L"모두 치료하세요."));
         }
         monitor.Draw(shader);
+        if (hasCharacter) photo.DrawIdCard(shader, character);
+        paperwork.Draw(shader, camera);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);

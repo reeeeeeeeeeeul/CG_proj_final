@@ -2,11 +2,11 @@
 #include "Model.h"
 #include "Texture.h"
 
-// OBJ "computer" 의 화면(monitor 재질) 네 모서리 : 왼쪽 아래 / 오른쪽 아래 (화면을 마주 볼 때), 아래 / 위 높이
-static const glm::vec3 SCREEN_LEFT(-11.4136f, 0.0f, -49.4725f);
-static const glm::vec3 SCREEN_RIGHT(-12.9426f, 0.0f, -48.2831f);
-static const float SCREEN_BOTTOM = 6.3419f, SCREEN_TOP = 7.5955f;
-static const glm::vec3 SCREEN_NORMAL(-0.614f, 0.0f, -0.7893f);    // 화면이 보는 방향 (접수실 안쪽)
+// OBJ "Cube.003" (컴퓨터 위 벽에 달린 큰 모니터) 화면 네 모서리 : 왼쪽 / 오른쪽 (화면을 마주 볼 때), 아래 / 위 높이
+static const glm::vec3 SCREEN_LEFT(-10.044f, 0.0f, -51.676f);
+static const glm::vec3 SCREEN_RIGHT(-11.372f, 0.0f, -46.397f);
+static const float SCREEN_BOTTOM = 12.886f, SCREEN_TOP = 16.387f;
+static const glm::vec3 SCREEN_NORMAL(-0.9698f, 0.0f, -0.2441f);   // 화면이 보는 방향 (접수실 안쪽)
 static const float LIFT = 0.01f;                                   // 모니터 면보다 살짝 앞에 그린다
 
 // 도트 전광판 : 가로 x 세로 칸 수 (화면 비율 1.94 : 1.25 에 맞춤), 글자 크기, 칸 하나의 텍스처 픽셀 수

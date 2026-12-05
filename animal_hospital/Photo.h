@@ -9,6 +9,7 @@
 #include "Camera.h"
 #include "Prompt.h"
 #include "Character.h"
+#include "Shader.h"
 #include <vector>
 
 class Photo {
@@ -23,6 +24,10 @@ public:
     bool Take(const Character& character);
     bool ShowId(const Character& character);
     void Close() { showing_ = 0; }
+    // 창 앞 손님이 신분증 카드를 꺼내 보이고, 창을 넘겨 접수대 파일 철 위에 내려놓는 모습
+    void DrawIdCard(const Shader& shader, const Character& character) const;
+    // 손님이 신분증을 냈는지 (내기 전에는 파일 철을 볼 수 없다)
+    void SetIdReady(bool ready) { idReady_ = ready; }
     bool IsShowing() const { return showing_ != 0; }
     GLuint Texture() const { return showing_; }     // 띄울 그림 (없으면 0)
 
@@ -32,4 +37,6 @@ private:
     GLuint mimic_[COUNT] = {};                      // 미믹 사진
     GLuint id_[COUNT][3] = {};                      // 신분증 : 정상, wrong1, wrong2
     GLuint showing_ = 0;
+    bool idReady_ = false;
+    GLuint cardVao_ = 0, cardVbo_ = 0;              // 0~1 사각형 (신분증 카드)
 };

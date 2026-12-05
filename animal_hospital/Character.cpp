@@ -79,6 +79,7 @@ static glm::vec3 BodyCenter(const Ward& w) {
 
 // 누운 환자를 치료할 수 있는 거리와 조준
 static const float TREAT_REACH = 12.0f;
+static const float ID_SUBMIT_DELAY = 2.4f;     // 창 앞에 서서 신분증을 꺼내 보이고 접수대에 놓을 때까지 걸리는 시간
 static const float TREAT_AIM = 0.85f;
 
 // 접수실 안에서 손님을 들여보낼 수 있는 거리와 조준 (바라보는 방향과 손님 방향의 cos 값)
@@ -181,6 +182,12 @@ bool Character::Leave() {
     return true;
 }
 
+float Character::SubmitProgress() const {
+    return state_ == State::Waiting ? glm::min(waitTime_ / ID_SUBMIT_DELAY, 1.0f) : -1.0f;
+}
+
+bool Character::IdSubmitted() const { return state_ == State::Waiting && waitTime_ >= ID_SUBMIT_DELAY; }
+
 bool Character::InReach(const Camera& camera) const {
     if (state_ != State::Waiting) return false;
     // 접수실 안쪽(창 벽 x = -9.09 의 왼쪽)에서만
@@ -191,11 +198,11 @@ bool Character::InReach(const Camera& camera) const {
     return dist < REACH && glm::dot(to / dist, camera.Front()) > AIM;
 }
 
-void Character::AddPrompts(const Camera& camera, std::vector<Prompt>& out) const {
+void Character::AddPrompts(const Camera& camera, bool hasDocument, std::vector<Prompt>& out) const {
     const glm::vec3& eye = camera.position;
     bool office = !(eye.x > -9.1f || eye.x < -37.0f || eye.z < -67.9f || eye.z > -45.7f);
     glm::vec3 guest = guest_.position + glm::vec3(0.0f, 3.0f, 0.0f);
-    if (state_ == State::Waiting && office && glm::length(guest - eye) < REACH) out.push_back({ guest, L"병실로 보내기" });
+    if (state_ == State::Waiting && office && glm::length(guest - eye) < REACH) out.push_back({ guest, hasDocument ? L"병실로 보내기" : L"입원 서류 필요" });
     for (const auto& p : patients_) {
         if (!p.inBed || p.treated) continue;
         glm::vec3 body = BodyCenter(WARDS[p.ward]);
@@ -346,9 +353,14 @@ bool Character::Update(float dt, DoorSystem& doors) {
         Spawn();
         return true;
     }
-    if (state_ == State::Waiting) TurnToward(guest_.angle, -90.0f, TURN_SPEED, dt);   // 창(-x 쪽)을 바라본다
+    if (state_ == State::Waiting) {
+        TurnToward(guest_.angle, -90.0f, TURN_SPEED, dt);   // 창(-x 쪽)을 바라본다
+        bool before = IdSubmitted();
+        waitTime_ += dt;
+        if (!before && IdSubmitted()) std::cout << "[신분증] 손님이 신분증을 접수대에 놓았습니다\n";
+    }
     else if (Walk(guest_, dt, true)) {
-        if (state_ == State::Entering) state_ = State::Waiting;
+        if (state_ == State::Entering) { state_ = State::Waiting; waitTime_ = 0.0f; }
         else { state_ = State::Gone; goneTime_ = 0.0f; }
     }
     return false;
