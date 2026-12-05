@@ -30,4 +30,7 @@ void MakeTextImage(TextImage& image, const std::wstring& text, int fontPx, int p
 // 칸 하나를 dot x dot 텍스처 픽셀의 둥근 점으로 키운다 (켜진 점 = 흰색, 꺼진 점 = 어두운 회색). tex 를 새로 만들거나 덮어쓴다
 // 출력한 입원 서류 : 흰 종이 왼쪽 위에 name, 나머지는 글씨처럼 보이는 꼬불꼬불한 줄 (A4 비율)
 GLuint MakeDocumentTexture(const std::wstring& name);
+// base 그림의 dst 칸 (x, y, 폭, 높이 : 왼쪽 위 기준 픽셀) 에 inset 그림의 src 부분을 늘려 붙인 텍스처
+GLuint LoadTextureWithInset(const std::string& base, const std::string& inset,
+                            const glm::ivec4& dst, const glm::ivec4& src);
 void MakeDotText(GLuint& tex, const std::wstring& text, int cols, int rows, int fontPx, int dot);

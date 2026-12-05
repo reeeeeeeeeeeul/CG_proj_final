@@ -5,6 +5,8 @@
 
 // 신분증(characterN_ID.png)에 적힌 이름
 static const wchar_t* NAMES[Paperwork::COUNT] = { L"치이카와", L"하치와레", L"우사기", L"모몽가", L"카니" };
+// 미믹 서류 : 특수기호가 섞이거나 글자가 깨진 이름
+static const wchar_t* GARBLED[Paperwork::COUNT] = { L"치이%ㅘ", L"하ㅊ!와레", L"우ㅅ$기", L"모ㅁ&가", L"카ㄴ#" };
 
 static const float REACH = 9.0f;
 static const float AIM = 0.85f;
@@ -79,7 +81,10 @@ void Paperwork::Create() {
     glEnableVertexAttribArray(2);
     glBindVertexArray(0);
 
-    for (int i = 0; i < COUNT; ++i) papers_[i] = MakeDocumentTexture(NAMES[i]);
+    for (int i = 0; i < COUNT; ++i) {
+        papers_[i][0] = MakeDocumentTexture(NAMES[i]);
+        papers_[i][1] = MakeDocumentTexture(GARBLED[i]);
+    }
     MakeDotText(loadingText_, L"서류 출력 중...", 96, 24, 12, 6);
     MakeDotText(doneText_, L"출력 완료", 96, 24, 12, 6);
 }
@@ -103,9 +108,10 @@ bool Paperwork::PaperInReach(const Camera& camera) const {
     return state_ == State::Ready && LookingAt(camera, PaperCenter(PAPER_Z_OUT));
 }
 
-bool Paperwork::StartPrint(int guest) {
+bool Paperwork::StartPrint(int guest, bool garbled) {
     if (state_ != State::Idle || guest < 0 || guest >= COUNT) return false;
     guest_ = guest;
+    garbled_ = garbled;
     state_ = State::Loading;
     time_ = 0.0f;
     std::cout << "[서류] 입원 서류 준비 중\n";
@@ -167,7 +173,7 @@ void Paperwork::Draw(const Shader& shader, const Camera& camera) const {
         glm::vec3 c = PaperCenter(glm::mix(PAPER_Z_IN, PAPER_Z_OUT, t));
         glm::vec3 origin = c + glm::vec3(PAPER_W * 0.5f, 0.0f, -PAPER_L * 0.5f);
         glm::mat4 m = Basis(origin, glm::vec3(-PAPER_W, 0, 0), glm::vec3(0, 0, PAPER_L), glm::vec3(0, 1, 0));
-        DrawQuad(shader, m, glm::vec3(1.0f), papers_[guest_], PAPER_ID);
+        DrawQuad(shader, m, glm::vec3(1.0f), papers_[guest_][garbled_], PAPER_ID);
     }
     else if (state_ == State::Held) {
         // 왼손 : 카메라 좌표계에서 위치를 정하고 뷰 행렬의 역행렬로 월드 좌표로 옮긴다
@@ -177,7 +183,7 @@ void Paperwork::Draw(const Shader& shader, const Camera& camera) const {
         m = glm::rotate(m, glm::radians(8.0f), glm::vec3(0, 0, 1));     // 살짝 기울여 든 느낌
         m = glm::rotate(m, glm::radians(15.0f), glm::vec3(0, 1, 0));
         m = glm::translate(m, glm::vec3(-HAND_W * 0.5f, -h * 0.5f, 0.0f));
-        DrawQuad(shader, glm::scale(m, glm::vec3(HAND_W, h, 1.0f)), glm::vec3(1.0f), papers_[guest_], HELD_ID);
+        DrawQuad(shader, glm::scale(m, glm::vec3(HAND_W, h, 1.0f)), glm::vec3(1.0f), papers_[guest_][garbled_], HELD_ID);
     }
     glBindVertexArray(0);
     glVertexAttribI4ui(3, 0, 0, 0, 0);

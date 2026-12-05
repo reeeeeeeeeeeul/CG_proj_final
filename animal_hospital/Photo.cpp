@@ -39,7 +39,10 @@ static const glm::vec3 CARD_SHOW(-8.2f, 8.0f, -57.0f);           // 창 밖에�
 static const float SHOW_SCALE = 1.4f;                             // 들어 보일 때는 크게 (접수실에서 잘 보이게)
 static const glm::vec3 CARD_OVER(-10.4f, 5.7f, -55.9f);          // 창을 넘어온 자리 (접수대 위)
 static const glm::vec3 CARD_DESK(-11.9f, 4.60f, -55.2f);         // 파일 철 위에 놓인 자리
-static const GLuint CARD_ID = 1006;                              // 아웃라인용 물체 번호
+static const GLuint CARD_ID = 1006;
+// 신분증 그림(512x512)의 사진 칸 안쪽, 미믹 사진(768x768)에서 잘라 붙일 부분 (x, y, 폭, 높이)
+static const glm::ivec4 ID_PHOTO_BOX(332, 242, 69, 84);
+static const glm::ivec4 ID_PHOTO_CROP(154, 90, 460, 560);                              // 아웃라인용 물체 번호
 
 void Photo::DrawIdCard(const Shader& shader, const Character& character) const {
     float p = character.SubmitProgress();
@@ -102,14 +105,18 @@ bool Photo::Create() {
     glEnableVertexAttribArray(2);
     glBindVertexArray(0);
 
-    static const char* ID_SUFFIX[3] = { "_ID.png", "_ID_wrong1.png", "_ID_wrong2.png" };
+    // 신분증 : 0 = 정상, 1 = 사진 칸에 미믹 사진을 붙인 것, 2 = 이름이 깨진 것 (wrong2)
     for (int i = 0; i < COUNT; ++i) {
         std::string base = "resorce/character" + std::to_string(i + 1);
         normal_[i] = Load(base + "_pic.png");
         mimic_[i] = Load(base + "_pic_mimic.png");
         if (!normal_[i] || !mimic_[i]) return false;
+        id_[i][0] = Load(base + "_ID.png");
+        id_[i][2] = Load(base + "_ID_wrong2.png");
+        std::string card = FindAsset(base + "_ID.png"), pic = FindAsset(base + "_pic_mimic.png");
+        id_[i][1] = LoadTextureWithInset(card, pic, ID_PHOTO_BOX, ID_PHOTO_CROP);
         for (int k = 0; k < 3; ++k)
-            if (!(id_[i][k] = Load(base + ID_SUFFIX[k]))) return false;
+            if (!id_[i][k]) return false;
     }
     return true;
 }

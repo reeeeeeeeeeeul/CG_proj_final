@@ -90,6 +90,44 @@ GLuint LoadTexture(const std::string& path) {
     return tex;
 }
 
+GLuint LoadTextureWithInset(const std::string& base, const std::string& inset,
+                            const glm::ivec4& dst, const glm::ivec4& src) {
+    std::vector<unsigned char> px, in;
+    int w = 0, h = 0, iw = 0, ih = 0;
+    if (!LoadImageRGBA(base, px, w, h) || !LoadImageRGBA(inset, in, iw, ih)) {
+        std::cerr << "[텍스처] 로딩 실패: " << base << " / " << inset << "\n";
+        return 0;
+    }
+    // 두 그림 모두 아래쪽 행부터 들어 있다 → 왼쪽 위 기준 y 를 뒤집어 쓴다. 이중선형으로 늘린다
+    for (int y = 0; y < dst.w; ++y) {
+        for (int x = 0; x < dst.z; ++x) {
+            int bx = dst.x + x, by = h - 1 - (dst.y + y);
+            if (bx < 0 || bx >= w || by < 0 || by >= h) continue;
+            float sx = src.x + (x + 0.5f) * src.z / dst.z - 0.5f;
+            float sy = src.y + (y + 0.5f) * src.w / dst.w - 0.5f;
+            int x0 = (std::max)(0, (std::min)(iw - 2, (int)sx)), y0 = (std::max)(0, (std::min)(ih - 2, (int)sy));
+            float fx = glm::clamp(sx - x0, 0.0f, 1.0f), fy = glm::clamp(sy - y0, 0.0f, 1.0f);
+            for (int c = 0; c < 4; ++c) {
+                auto at = [&](int ix, int iy) { return (float)in[((size_t)(ih - 1 - iy) * iw + ix) * 4 + c]; };
+                float top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx;
+                float bot = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
+                px[((size_t)by * w + bx) * 4 + c] = (unsigned char)(top * (1 - fy) + bot * fy + 0.5f);
+            }
+        }
+    }
+    GLuint tex;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    return tex;
+}
+
 // 반복되는 정사각형 텍스처 업로드
 static GLuint UploadTile(const std::vector<unsigned char>& px, int size) {
     GLuint tex;

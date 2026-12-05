@@ -22,7 +22,7 @@ public:
     bool ComputerInReach(const Camera& camera) const;
     bool PaperInReach(const Camera& camera) const;
     // guest (0 ~ 4) 의 서류 출력을 시작한다. 이미 출력 중이거나 출력해 둔 서류가 있으면 false
-    bool StartPrint(int guest);
+    bool StartPrint(int guest, bool garbled);   // garbled : 이름이 깨진 서류 (미믹 단서)
     // 프린터에서 나온 서류를 집는다. 집을 서류가 없으면 false
     bool PickUp();
     bool Holding() const { return state_ == State::Held; }
@@ -41,6 +41,7 @@ private:
     float time_ = 0.0f;                         // 지금 단계가 시작된 뒤 지난 시간
     int guest_ = 0;                             // 출력한 서류의 손님
     GLuint vao_ = 0, vbo_ = 0;                  // 0~1 사각형
-    GLuint papers_[COUNT] = {};                 // 손님별 서류 그림
+    bool garbled_ = false;                      // 출력한 서류의 이름이 깨졌는지
+    GLuint papers_[COUNT][2] = {};              // 손님별 서류 그림 [정상, 이름이 깨진 것]
     GLuint loadingText_ = 0, doneText_ = 0;     // 컴퓨터 화면 글자 (도트)
 };

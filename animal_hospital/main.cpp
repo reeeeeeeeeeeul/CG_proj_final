@@ -79,8 +79,8 @@ Character character;
 bool hasCharacter = false;
 Shutter shutter;
 Sanity sanity;
-const int MIMIC_PENALTY = 50;          // 미믹을 들이려 했을 때 정신력 감소
-const int WRONG_REJECT_PENALTY = 50;   // 정상 손님을 내쫓았을 때 정신력 감소
+const int MIMIC_PENALTY = 30;          // 미믹을 들이려 했을 때 정신력 감소
+const int WRONG_REJECT_PENALTY = 30;   // 정상 손님을 내쫓았을 때 정신력 감소
 const float ENTRANCE_OPEN_DIST = 8.0f;  // 손님이 정문에서 이 거리 안이면 유리문을 연다
 const glm::vec3 NIGHT_SKY(0.015f, 0.02f, 0.045f);   // 건물 밖 (밤하늘)
 Coffee coffee;
@@ -148,7 +148,7 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
         else if (photo.FileInReach(camera)) photo.ShowId(character);
         else if (hasCharacter && paperwork.ComputerInReach(camera)) {
             if (!character.IdSubmitted()) std::cout << "[서류] 신분증을 낸 손님이 없습니다\n";
-            else paperwork.StartPrint(character.Index());
+            else paperwork.StartPrint(character.Index(), character.DocumentGarbled());
         }
         else if (paperwork.PaperInReach(camera)) paperwork.PickUp();
         else if (hasCharacter && character.InReach(camera)) {

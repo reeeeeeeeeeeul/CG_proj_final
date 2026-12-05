@@ -145,15 +145,19 @@ void Character::Spawn() {
     // 바로 전 손님과 다른 캐릭터를 고른다
     int n;
     do n = rand() % CHARACTER_COUNT; while (n == guest_.model && CHARACTER_COUNT > 1);
-    // 1/6 확률로 미믹. 정상 환자는 사진도 신분증도 정상이다
+    // 1/6 확률로 미믹. 정상 환자는 사진도 신분증도 서류도 정상이다
     mimic_ = rand() % MIMIC_CHANCE == 0;
     photoMimic_ = false;
     idCard_ = 0;
-    // 미믹이면 사진만 이상 / 신분증만 이상 / 둘 다 이상 중 하나 (각 1/3)
+    docGarbled_ = false;
+    // 미믹은 단서가 딱 하나 (각 1/4) : 사진 / 신분증 사진 / 신분증 이름 / 서류 이름
     if (mimic_) {
-        int clue = rand() % 3;                          // 0 = 사진만, 1 = 신분증만, 2 = 둘 다
-        if (clue != 1) photoMimic_ = true;              // 사진이 이상함
-        if (clue != 0) idCard_ = 1 + rand() % 2;        // 신분증이 이상함 (wrong1 또는 wrong2)
+        switch (rand() % 4) {
+        case 0: photoMimic_ = true; break;              // 사진을 찍으면 미믹 모습
+        case 1: idCard_ = 1; break;                     // 신분증 사진이 미믹 모습
+        case 2: idCard_ = 2; break;                     // 신분증 이름이 깨져 있음
+        default: docGarbled_ = true;                    // 출력한 서류의 이름이 깨져 있음
+        }
     }
     std::cout << "[손님] character" << n + 1 << ".obj 입장\n";
 
