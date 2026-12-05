@@ -23,6 +23,8 @@ public:
     bool IsWaiting() const { return state_ == State::Waiting; }   // 창 앞에서 기다리는 중
     int Index() const { return current_; }                         // 0 ~ 4 (character1 ~ 5)
     bool IsMimic() const { return mimic_; }                        // 이번 손님이 미믹인지
+    bool PhotoIsMimic() const { return photoMimic_; }              // 사진에 미믹 모습이 찍히는지
+    int IdCard() const { return idCard_; }                         // 0 = 정상 신분증, 1·2 = wrong1·wrong2
 
 private:
     enum class State { Entering, Waiting, Leaving, Gone };
@@ -33,6 +35,8 @@ private:
     int current_ = -1;              // 지금 손님의 models_ index
     State state_ = State::Gone;
     bool mimic_ = false;            // true = 미믹, false = 정상 환자
+    bool photoMimic_ = false;       // 미믹 단서 1 : 사진이 이상함
+    int idCard_ = 0;                // 미믹 단서 2 : 신분증이 이상함 (1, 2)
     std::vector<glm::vec3> path_;   // 지금 걸어가는 지점들 (높이가 다른 지점 사이는 점프)
     int next_ = 1;                  // 다음에 향할 path_ 의 index
     glm::vec3 position_{ 0 };

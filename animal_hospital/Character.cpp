@@ -50,7 +50,16 @@ void Character::Spawn() {
     int n;
     do n = rand() % CHARACTER_COUNT; while (n == current_ && CHARACTER_COUNT > 1);
     current_ = n;
-    mimic_ = rand() % 2 == 0;   // 절반 확률로 미믹
+    // 1/3 확률로 미믹. 정상 환자는 사진도 신분증도 정상이다
+    mimic_ = rand() % 3 == 0;
+    photoMimic_ = false;
+    idCard_ = 0;
+    // 미믹이면 사진만 이상 / 신분증만 이상 / 둘 다 이상 중 하나 (각 1/3)
+    if (mimic_) {
+        int clue = rand() % 3;                          // 0 = 사진만, 1 = 신분증만, 2 = 둘 다
+        if (clue != 1) photoMimic_ = true;              // 사진이 이상함
+        if (clue != 0) idCard_ = 1 + rand() % 2;        // 신분증이 이상함 (wrong1 또는 wrong2)
+    }
     std::cout << "[손님] character" << n + 1 << ".obj 입장\n";
 
     path_.assign(ENTER_PATH, ENTER_PATH + ENTER_COUNT);

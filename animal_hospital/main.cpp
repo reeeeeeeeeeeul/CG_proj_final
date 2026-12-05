@@ -19,7 +19,7 @@
 //    Sanity.*        : 정신력 (100 에서 5초마다 1씩 감소)
 //    Coffee.*        : 접수실 커피 (E 키로 마시면 정신력 +15, 잔 3개)
 //    Items.*         : 복도 선반 4개의 약품 아이템 (E 키로 집어 오른손에 든다)
-//    Photo.*         : 접수대 카메라로 손님 사진 찍기 (정상 / 미믹 판별)
+//    Photo.*         : 접수대 카메라(사진)와 파일 철(신분증)로 손님 확인 (정상 / 미믹 판별)
 //    Hud.*           : 화면 오른쪽 아래 정신력 아이콘 + 숫자 (shader/hud.*)
 //    Screenshot.*    : 화면 저장 (P 키)
 //    Utils.*         : 경로/문자열 보조 함수
@@ -88,9 +88,10 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
     case GLFW_KEY_E:
         // 사진이 떠 있으면 먼저 닫는다
-        // 그 외에는 바라보는 대상에 따라 : 셔터 버튼 → 카메라 → 커피 → 선반 아이템 → 문 순서로 확인
+        // 그 외에는 바라보는 대상에 따라 : 카메라 → 파일 철 → 셔터 버튼 → 커피 → 선반 아이템 → 문 순서로 확인
         if (photo.IsShowing()) photo.Close();
         else if (photo.CameraInReach(camera)) photo.Take(character);
+        else if (photo.FileInReach(camera)) photo.ShowId(character);
         else if (shutter.ButtonInReach(camera)) {
             std::cout << "[버튼] 눌림\n";
             if (hasCharacter && shutter.Close()) character.Leave();
