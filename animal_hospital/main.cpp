@@ -88,10 +88,11 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
     case GLFW_KEY_E:
         // 사진이 떠 있으면 먼저 닫는다
-        // 그 외에는 바라보는 대상에 따라 : 카메라 → 파일 철 → 셔터 버튼 → 커피 → 선반 아이템 → 문 순서로 확인
+        // 그 외에는 바라보는 대상에 따라 : 카메라 → 파일 철 → 창 앞 손님(병실로 보내기) → 셔터 버튼 → 커피 → 선반 아이템 → 문 순서로 확인
         if (photo.IsShowing()) photo.Close();
         else if (photo.CameraInReach(camera)) photo.Take(character);
         else if (photo.FileInReach(camera)) photo.ShowId(character);
+        else if (hasCharacter && character.InReach(camera)) character.Admit();
         else if (shutter.ButtonInReach(camera)) {
             std::cout << "[버튼] 눌림\n";
             if (hasCharacter && shutter.Close()) character.Leave();
@@ -259,7 +260,7 @@ int main(int argc, char** argv) {
         camera.Update(window, dt, &world);
         doors.Update(dt, model, world, camera);
         // 새 손님이 들어오기 시작하면 셔터를 다시 올린다
-        if (hasCharacter && character.Update(dt)) shutter.Open();
+        if (hasCharacter && character.Update(dt, doors)) shutter.Open();
         shutter.Update(dt);
         sanity.Update(dt);
 

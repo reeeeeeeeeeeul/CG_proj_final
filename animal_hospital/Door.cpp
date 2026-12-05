@@ -59,6 +59,22 @@ void DoorSystem::Toggle(const Camera& camera) {
                                                            : -OPEN_ANGLE;
 }
 
+// pos 에서 이 거리 안에 있는 문을 그 위치의 문으로 본다
+static const float NEAR_DIST = 3.0f;
+
+void DoorSystem::OpenAt(const glm::vec3& pos, const glm::vec3& from) {
+    for (auto& d : doors_) {
+        if (glm::length(glm::vec2(d.center.x - pos.x, d.center.z - pos.z)) > NEAR_DIST) continue;
+        if (d.target == 0.0f) d.target = from.z > d.center.z ? OPEN_ANGLE : -OPEN_ANGLE;   // 오는 쪽의 반대쪽으로
+        return;
+    }
+}
+
+void DoorSystem::CloseAt(const glm::vec3& pos) {
+    for (auto& d : doors_)
+        if (glm::length(glm::vec2(d.center.x - pos.x, d.center.z - pos.z)) <= NEAR_DIST) d.target = 0.0f;
+}
+
 void DoorSystem::Update(float dt, Model& model, CollisionWorld& world, const Camera& camera) {
     for (auto& d : doors_) {
         if (d.angle == d.target) continue;

@@ -27,6 +27,26 @@ static const glm::vec3 ENTER_PATH[] = {
 static const int ENTER_COUNT = sizeof(ENTER_PATH) / sizeof(ENTER_PATH[0]);
 static const glm::vec3 EXIT_POINT(0.0f, 0.0f, -15.0f);     // 정문 바깥 (여기에 닿으면 사라진다)
 
+// 병실 : 문 가운데 (Cube.014 / 025 / 026 / 027), 환자가 설 침대 옆 자리, 그 자리에서 바라볼 방향
+struct Ward {
+    glm::vec3 door;
+    glm::vec3 spot;
+    float face;
+};
+static const Ward WARDS[] = {
+    { { -54.18f, 0.0f, -68.4f },  { -53.5f, 0.0f, -60.0f },  90.0f },     // 왼쪽 위 (bed.002)
+    { { -54.18f, 0.0f, -84.65f }, { -53.5f, 0.0f, -92.0f },  90.0f },     // 왼쪽 아래 (bed.001)
+    { { 40.05f, 0.0f, -68.4f },   { 40.5f, 0.0f, -60.0f },  -90.0f },     // 오른쪽 위 (bed.003)
+    { { 40.05f, 0.0f, -84.65f },  { 40.5f, 0.0f, -92.0f },  -90.0f },     // 오른쪽 아래 (bed.004)
+};
+static const int WARD_COUNT = sizeof(WARDS) / sizeof(WARDS[0]);
+static const float CORRIDOR_Z = -76.5f;        // 병실들 사이 복도 가운데
+static const float DOOR_OPEN_DIST = 8.0f;      // 문까지 이 거리 안에 오면 문을 연다
+
+// 접수실 안에서 손님을 들여보낼 수 있는 거리와 조준 (바라보는 방향과 손님 방향의 cos 값)
+static const float REACH = 12.0f;
+static const float AIM = 0.9f;
+
 bool Character::Create() {
     srand((unsigned)time(NULL));
     models_.resize(CHARACTER_COUNT);
@@ -87,7 +107,49 @@ bool Character::Leave() {
     return true;
 }
 
-bool Character::Update(float dt) {
+bool Character::InReach(const Camera& camera) const {
+    if (state_ != State::Waiting) return false;
+    // 접수실 안쪽(창 벽 x = -9.09 의 왼쪽)에서만
+    const glm::vec3& eye = camera.position;
+    if (eye.x > -9.1f || eye.x < -37.0f || eye.z < -67.9f || eye.z > -45.7f) return false;
+    glm::vec3 to = position_ + glm::vec3(0.0f, 3.0f, 0.0f) - eye;     // 손님 몸 가운데쯤
+    float dist = glm::length(to);
+    return dist < REACH && glm::dot(to / dist, camera.Front()) > AIM;
+}
+
+bool Character::Admit() {
+    if (state_ != State::Waiting) return false;
+
+    // 비어 있는 병실 중 하나를 무작위로 고른다
+    std::vector<int> free;
+    for (int w = 0; w < WARD_COUNT; ++w) {
+        bool used = false;
+        for (auto& p : patients_) used = used || p.ward == w;
+        if (!used) free.push_back(w);
+    }
+    if (free.empty()) {
+        std::cout << "[손님] 병실이 꽉 찼습니다\n";
+        return false;
+    }
+    ward_ = free[rand() % free.size()];
+    const Ward& w = WARDS[ward_];
+
+    // 발판에서 뛰어 내려와 → 복도 → 병실 문 → 침대 옆
+    path_.clear();
+    path_.push_back(position_);
+    for (int i = ENTER_COUNT - 2; i >= 2; --i) path_.push_back(ENTER_PATH[i]);
+    path_.push_back(glm::vec3(0.0f, 0.0f, CORRIDOR_Z));
+    path_.push_back(glm::vec3(w.door.x, 0.0f, CORRIDOR_Z));
+    path_.push_back(w.door);
+    path_.push_back(w.spot);
+    next_ = 1;
+    jumpTime_ = 0.0f;
+    state_ = State::ToWard;
+    std::cout << "[손님] 병실 " << ward_ + 1 << " 로 이동\n";
+    return true;
+}
+
+bool Character::Update(float dt, DoorSystem& doors) {
     if (state_ == State::Gone) {
         goneTime_ += dt;
         if (goneTime_ < NEXT_DELAY) return false;
@@ -118,12 +180,25 @@ bool Character::Update(float dt) {
             if (!arrived) position_ += to / dist * step;
             walkTime_ += dt;
         }
+        // 병실 문에 가까워지면 문을 연다 (path_ 의 끝에서 두 번째 지점이 문)
+        if (state_ == State::ToWard && next_ >= (int)path_.size() - 2 &&
+            glm::length(WARDS[ward_].door - position_) < DOOR_OPEN_DIST)
+            doors.OpenAt(WARDS[ward_].door, position_);
         if (arrived) {
             position_ = goal;
             jumpTime_ = 0.0f;
             if (++next_ >= (int)path_.size()) {
                 if (state_ == State::Entering) state_ = State::Waiting;
-                else { state_ = State::Gone; goneTime_ = 0.0f; }
+                else {
+                    if (state_ == State::ToWard) {
+                        // 침대 옆에 도착 : 환자로 남기고 문을 닫는다
+                        patients_.push_back({ current_, ward_, mimic_ });
+                        doors.CloseAt(WARDS[ward_].door);
+                        std::cout << "[손님] 병실 " << ward_ + 1 << " 입원\n";
+                    }
+                    state_ = State::Gone;
+                    goneTime_ = 0.0f;
+                }
             }
         }
     }
@@ -136,6 +211,16 @@ bool Character::Update(float dt) {
 }
 
 void Character::Draw(const Shader& shader) {
+    // 병실에 들어간 환자들 : 침대 옆에 서서 침대를 바라본다
+    for (auto& p : patients_) {
+        const Ward& w = WARDS[p.ward];
+        glm::mat4 m = glm::translate(glm::mat4(1.0f), w.spot);
+        m = glm::rotate(m, glm::radians(w.face), glm::vec3(0, 1, 0));
+        m = glm::scale(m, glm::vec3(SCALE));
+        models_[p.model].transform = m;
+        models_[p.model].Draw(shader, false);
+    }
+
     if (state_ == State::Gone || current_ < 0) return;
 
     // 걷는 동안 통통 튀고 좌우로 살짝 기울인다
