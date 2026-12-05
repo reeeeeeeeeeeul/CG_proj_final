@@ -34,6 +34,8 @@ public:
 
     // 병실 4개가 모두 차고 모두 치료했는지 (하루 끝)
     bool AllTreated() const;
+    // 아직 받아야 할 환자 수 (병실 4개 - 들어간 환자)
+    int RemainingPatients() const;
     // 다음 날 : 환자와 손님을 모두 비우고 처음부터 다시 받는다
     void NewDay();
 

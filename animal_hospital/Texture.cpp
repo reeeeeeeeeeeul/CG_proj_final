@@ -152,6 +152,62 @@ static GLuint UploadSprite(const unsigned char* px, int w, int h) {
     return tex;
 }
 
+void MakeDotText(GLuint& tex, const std::wstring& text, int cols, int rows, int fontPx, int dot) {
+    // 1) 칸 하나 = 화면 픽셀 하나 : 계단 현상을 그대로 둔(안티앨리어싱 없는) 글자를 찍는다
+    HDC dc = CreateCompatibleDC(nullptr);
+    HFONT font = CreateFontW(-fontPx, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, HANGUL_CHARSET, OUT_DEFAULT_PRECIS,
+                             CLIP_DEFAULT_PRECIS, NONANTIALIASED_QUALITY, FIXED_PITCH, L"GulimChe");
+    HGDIOBJ oldFont = SelectObject(dc, font);
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = cols;
+    bi.bmiHeader.biHeight = rows;       // 아래쪽 행부터
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HGDIOBJ oldBmp = SelectObject(dc, bmp);
+    memset(bits, 0, (size_t)cols * rows * 4);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(255, 255, 255));
+    SIZE size{};
+    GetTextExtentPoint32W(dc, text.c_str(), (int)text.size(), &size);
+    TextOutW(dc, (cols - size.cx) / 2, (rows - size.cy) / 2, text.c_str(), (int)text.size());
+    GdiFlush();
+    std::vector<bool> on((size_t)cols * rows);
+    const unsigned char* src = (const unsigned char*)bits;
+    for (size_t i = 0; i < on.size(); ++i) on[i] = src[i * 4 + 1] > 127;
+    SelectObject(dc, oldBmp);
+    SelectObject(dc, oldFont);
+    DeleteObject(bmp);
+    DeleteObject(font);
+    DeleteDC(dc);
+
+    // 2) 칸마다 둥근 점을 그린다 (점 사이는 검은 틈)
+    int w = cols * dot, h = rows * dot;
+    std::vector<unsigned char> px((size_t)w * h * 4, 0);
+    float r = dot * 0.5f, c = (dot - 1) * 0.5f;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            float dx = x % dot - c, dy = y % dot - c;
+            if (dx * dx + dy * dy > r * r) continue;
+            unsigned char v = on[(size_t)(y / dot) * cols + x / dot] ? 255 : 22;
+            unsigned char* p = &px[((size_t)y * w + x) * 4];
+            p[0] = p[1] = p[2] = v;
+            p[3] = 255;
+        }
+    if (!tex) glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);   // 멀리서는 부드럽게
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+}
+
 std::vector<GLuint> LoadTextureRegions(const std::string& path, const std::vector<glm::ivec4>& rects) {
     std::vector<GLuint> out(rects.size(), 0);
     std::vector<unsigned char> px;

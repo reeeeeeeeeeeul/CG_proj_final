@@ -257,6 +257,7 @@ bool Character::Admit() {
 }
 
 bool Character::WardsFull() const { return (int)patients_.size() >= WARD_COUNT; }
+int Character::RemainingPatients() const { return WARD_COUNT - (int)patients_.size(); }
 
 bool Character::Walk(Walker& w, float dt, bool turn) {
     if (w.next >= (int)w.path.size()) return true;

@@ -26,3 +26,6 @@ struct TextImage {
     int width = 0, height = 0;      // 여백을 포함한 픽셀 크기
 };
 void MakeTextImage(TextImage& image, const std::wstring& text, int fontPx, int pad);
+// 도트 전광판 글자 : cols x rows 칸에 굴림 비트맵 글꼴(fontPx)로 흰 글자를 가운데 정렬해 찍고,
+// 칸 하나를 dot x dot 텍스처 픽셀의 둥근 점으로 키운다 (켜진 점 = 흰색, 꺼진 점 = 어두운 회색). tex 를 새로 만들거나 덮어쓴다
+void MakeDotText(GLuint& tex, const std::wstring& text, int cols, int rows, int fontPx, int dot);

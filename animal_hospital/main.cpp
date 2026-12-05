@@ -21,6 +21,7 @@
 //    Items.*         : 복도 선반 4개의 약품 아이템 (E 키로 집어 오른손에 든다)
 //    Photo.*         : 접수대 카메라(사진)와 파일 철(신분증)로 손님 확인 (정상 / 미믹 판별)
 //    Hud.*           : 정신력(왼쪽 아래 뇌 + %), E 표시, Day 메모지(위쪽 가운데), 페이드 (shader/hud.*, resorce/ui.png)
+//    Monitor.*       : 사무실 컴퓨터 화면에 남은 환자 수 (도트 글자)
 //    Day.*           : 하루 시작 / 끝 (환자 4명을 모두 치료하면 페이드 아웃 → 다음 날, Day 1 ~ 3)
 //    Screenshot.*    : 화면 저장 (P 키)
 //    Utils.*         : 경로/문자열 보조 함수
@@ -45,6 +46,7 @@
 #include "Sanity.h"
 #include "Hud.h"
 #include "Day.h"
+#include "Monitor.h"
 #include "Coffee.h"
 #include "Items.h"
 #include "Photo.h"
@@ -283,6 +285,8 @@ int main(int argc, char** argv) {
     if (!photo.Create()) return -1;
     Hud hud;
     if (!hud.Create()) return -1;
+    OfficeMonitor monitor;
+    monitor.Create();
     day.Start(autoShot.empty());    // 확인용 스크린샷은 Day 1 화면 없이 바로 찍는다
 
     glEnable(GL_DEPTH_TEST);
@@ -336,6 +340,12 @@ int main(int argc, char** argv) {
         items.Draw(shader, camera);
         if (hasCharacter) character.DrawMonitors(shader, items);
         if (hasCharacter) character.DrawEffects(shader, camera);
+        // 사무실 모니터 : 받을 환자가 남았으면 그 수, 다 받았으면 치료하라는 안내
+        if (hasCharacter) {
+            int remaining = character.RemainingPatients();
+            monitor.SetText(remaining > 0 ? L"환자수 : " + std::to_wstring(remaining) : std::wstring(L"모두 치료하세요."));
+        }
+        monitor.Draw(shader);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
