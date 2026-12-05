@@ -15,6 +15,9 @@ public:
     bool Create();
     // 바라보는 아이템을 집는다 (선반의 아이템은 그대로 두고 같은 것을 하나 손에 든다). 집었으면 true
     bool TryPickUp(const Camera& camera);
+    int Aimed(const Camera& camera) const;  // 손이 닿고 바라보는 아이템 (없으면 -1)
+    // E 표시 : 손이 닿는 거리 안의 상호작용 가장 가까운 아이템 위치를 out 에 더한다 (바라보지 않아도)
+    void AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const;
     void Draw(const Shader& shader, const Camera& camera) const;
 
     int HeldColor() const;          // 들고 있는 아이템 색 (없으면 -1)

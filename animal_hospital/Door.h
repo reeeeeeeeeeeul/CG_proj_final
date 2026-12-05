@@ -18,6 +18,9 @@ public:
     void Create(const Model& model, CollisionWorld& world);
     // 바라보는 쪽의 가장 가까운 문을 열거나 닫는다
     void Toggle(const Camera& camera);
+    int Aimed(const Camera& camera) const;  // Toggle 이 여닫을 문 (없으면 -1)
+    // E 표시 : 손이 닿는 거리 안의 상호작용 가장 가까운 문의 손잡이 높이 가운데를 out 에 더한다 (바라보지 않아도)
+    void AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const;
     // pos 에 있는 문을 연다 / 닫는다 (손님이 병실에 드나들 때)
     void OpenAt(const glm::vec3& pos);
     void CloseAt(const glm::vec3& pos);

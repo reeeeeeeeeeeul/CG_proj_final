@@ -1,26 +1,31 @@
 #include "Hud.h"
-#include "Texture.h"
 #include "Utils.h"
 #include <string>
 #include <iostream>
 
-static const glm::vec3 TEXT_COLOR(1.0f, 1.0f, 1.0f);
-static const glm::vec3 BORDER_COLOR(0.08f, 0.07f, 0.09f);     // 아웃라인과 같은 색
-
-// 7-세그먼트 : 숫자마다 켜지는 획 (비트 0~6 = a b c d e f g)
-//     a
-//   f   b
-//     g
-//   e   c
-//     d
-static const unsigned char SEGMENTS[10] = {
-    0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F,
+// ui.png 안의 그림 위치 (x, y, 폭, 높이), 그림 왼쪽 위 기준 픽셀
+static const glm::ivec4 UI_KEY(230, 170, 396, 399);         // E 키
+static const glm::ivec4 UI_BRAIN(157, 1155, 777, 717);      // 뇌
+static const glm::ivec4 UI_DAY[Hud::DAY_COUNT] = {          // Day 1 ~ 3 손글씨
+    { 1630, 2248, 540, 264 }, { 1630, 2542, 540, 264 }, { 1630, 2808, 540, 264 },
 };
+static const glm::ivec4 UI_NOTE(1496, 3451, 1266, 377);     // 찢어진 노란 메모지
+static const float NOTE_ALPHA_GAIN = 1.0f / 0.64f;          // 메모지 알파(약 165/255)를 1 로 올린다
+
+// 글자 텍스처는 화면에 그릴 크기의 2배로 만들어 두고 줄여서 그린다 (가장자리가 매끄럽게)
+static const int TEXT_SUPERSAMPLE = 2;
+static const int PERCENT_FONT = 46, LABEL_FONT = 26;        // 1080p 기준 글자 크기 (픽셀)
+static const int OUTLINE = 4;                               // 1080p 기준 테두리 두께 (픽셀)
+static const glm::vec3 SANITY_GREEN(0.30f, 0.92f, 0.32f);
+static const glm::vec3 BLACK(0.0f);
+static const float PROMPT_SIZE = 96.0f;   // 1080p 기준 E 표시 너비 (픽셀)
+static const float PROMPT_GAP = 30.0f;    // 물체 가운데에서 E 까지 오른쪽으로 띄우는 거리
 
 bool Hud::Create() {
     if (!shader_.Load(FindAsset("shader/hud.vert"), FindAsset("shader/hud.frag"))) return false;
     shader_.Use();
     shader_.SetInt("tex0", 0);
+    shader_.SetFloat("alphaGain", 1.0f);
 
     // 0~1 사각형 (삼각형 2개). 위치와 크기는 transform 으로 정한다
     const float quad[12] = { 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1 };
@@ -33,9 +38,20 @@ bool Hud::Create() {
     glEnableVertexAttribArray(0);
     glBindVertexArray(0);
 
-    std::string icon = FindAsset("resorce/power.png");
-    if (!icon.empty()) iconTex_ = LoadTexture(icon);
-    if (!iconTex_) std::cerr << "[HUD] resorce/power.png 를 불러올 수 없습니다\n";
+    std::string path = FindAsset("resorce/ui.png");
+    if (path.empty()) {
+        std::cerr << "[HUD] resorce/ui.png 를 찾을 수 없습니다\n";
+        return false;
+    }
+    std::vector<glm::ivec4> rects = { UI_KEY, UI_BRAIN, UI_NOTE };
+    rects.insert(rects.end(), UI_DAY, UI_DAY + DAY_COUNT);
+    std::vector<GLuint> tex = LoadTextureRegions(path, rects);
+    key_ = tex[0];
+    brain_ = tex[1];
+    note_ = tex[2];
+    for (int i = 0; i < DAY_COUNT; ++i) days_[i] = tex[3 + i];
+
+    MakeTextImage(label_, L"정신력", LABEL_FONT * TEXT_SUPERSAMPLE, (OUTLINE + 2) * TEXT_SUPERSAMPLE);
     return true;
 }
 
@@ -54,59 +70,78 @@ void Hud::Rect(float x, float y, float w, float h, const glm::vec3& color, GLuin
     glDrawArrays(GL_TRIANGLES, 0, 6);
 }
 
-void Hud::Digit(int d, float x, float y, float w, float h, float t, float b) {
-    // 획의 사각형 (x, y, 폭, 높이) : a b c d e f g
-    const float half = h * 0.5f;
-    const glm::vec4 seg[7] = {
-        { 0, h - t, w, t },                 // a 위
-        { w - t, half, t, half },           // b 오른쪽 위
-        { w - t, 0, t, half },              // c 오른쪽 아래
-        { 0, 0, w, t },                     // d 아래
-        { 0, 0, t, half },                  // e 왼쪽 아래
-        { 0, half, t, half },               // f 왼쪽 위
-        { 0, half - t * 0.5f, w, t },       // g 가운데
-    };
-    // 먼저 조금 크게 검은 테두리를 그리고, 그 위에 흰 획을 그린다
-    for (int pass = 0; pass < 2; ++pass)
-        for (int i = 0; i < 7; ++i) {
-            if (!(SEGMENTS[d] >> i & 1)) continue;
-            const glm::vec4& s = seg[i];
-            if (pass == 0) Rect(x + s.x - b, y + s.y - b, s.z + 2 * b, s.w + 2 * b, BORDER_COLOR);
-            else Rect(x + s.x, y + s.y, s.z, s.w, TEXT_COLOR);
-        }
+void Hud::Text(const TextImage& t, float cx, float cy, float scale, const glm::vec3& color, float opacity) {
+    float w = t.width * scale, h = t.height * scale;
+    float outline = OUTLINE * TEXT_SUPERSAMPLE;       // 텍스처 픽셀 단위
+    shader_.SetInt("text", 1);
+    glUniform2f(shader_.Loc("outlineSize"), outline / t.width, outline / t.height);
+    shader_.SetVec3("outlineColor", BLACK);
+    Rect(cx - w * 0.5f, cy - h * 0.5f, w, h, color, t.tex, opacity);
+    shader_.SetInt("text", 0);
 }
 
-void Hud::Draw(int width, int height, int sanity, GLuint photo) {
+void Hud::DayNote(float cx, float cy, float noteW, int day, float opacity) {
+    if (!note_) return;
+    float noteH = noteW * UI_NOTE.w / UI_NOTE.z;
+    // ui.png 의 메모지는 반투명(알파 약 0.65)이라 칙칙해 보인다 → 불투명한 종이로 그린다
+    shader_.SetFloat("alphaGain", NOTE_ALPHA_GAIN);
+    Rect(cx - noteW * 0.5f, cy - noteH * 0.5f, noteW, noteH, glm::vec3(1.0f), note_, opacity);
+    shader_.SetFloat("alphaGain", 1.0f);
+    int d = glm::clamp(day, 1, DAY_COUNT) - 1;
+    float dayH = noteH * 0.62f, dayW = dayH * UI_DAY[d].z / UI_DAY[d].w;
+    Rect(cx - dayW * 0.5f, cy - dayH * 0.5f, dayW, dayH, glm::vec3(1.0f), days_[d], opacity);
+}
+
+void Hud::Draw(int width, int height, const HudInfo& info) {
     // 화면 픽셀 좌표 그대로 쓰는 직각 투영 (왼쪽 아래가 (0, 0))
     projection_ = glm::ortho(0.0f, (float)width, 0.0f, (float)height, -1.0f, 1.0f);
-    float s = height / 1080.0f;             // 해상도가 달라도 같은 크기로 보이게
+    float s = height / 1080.0f;                         // 해상도가 달라도 같은 크기로 보이게
+    float textScale = s / TEXT_SUPERSAMPLE;
 
-    const float margin = 40 * s, iconSize = 96 * s, iconGap = 18 * s;
-    const float digitW = 34 * s, digitH = 60 * s, digitGap = 12 * s;
-    const float thick = 9 * s, border = 4 * s;
-
-    std::string text = std::to_string(sanity);
-    float textW = text.size() * digitW + (text.size() - 1) * digitGap;
-    float textX = width - margin - textW;                // 숫자는 오른쪽 끝에 맞춘다
-    float textY = margin + (iconSize - digitH) * 0.5f;   // 아이콘과 세로 가운데 맞춤
-    float iconX = textX - iconGap - iconSize;
+    if (info.sanity != shownSanity_) {                  // 값이 바뀔 때만 글자를 다시 만든다
+        shownSanity_ = info.sanity;
+        MakeTextImage(percent_, std::to_wstring(info.sanity) + L"%", PERCENT_FONT * TEXT_SUPERSAMPLE,
+                      (OUTLINE + 2) * TEXT_SUPERSAMPLE);
+    }
 
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     shader_.Use();
+    shader_.SetInt("text", 0);
     glBindVertexArray(vao_);
 
     // 사진 : 화면을 어둡게 덮고, 가운데에 화면 높이의 80% 크기 정사각형으로 띄운다 (사진 그림에 흰 테두리가 있다)
-    if (photo) {
-        Rect(0, 0, (float)width, (float)height, glm::vec3(0.0f), 0, 0.6f);
+    if (info.photo) {
+        Rect(0, 0, (float)width, (float)height, BLACK, 0, 0.6f);
         float size = height * 0.8f;
-        Rect((width - size) * 0.5f, (height - size) * 0.5f, size, size, glm::vec3(1.0f), photo);
+        Rect((width - size) * 0.5f, (height - size) * 0.5f, size, size, glm::vec3(1.0f), info.photo);
     }
 
-    if (iconTex_) Rect(iconX, margin, iconSize, iconSize, glm::vec3(1.0f), iconTex_);
-    for (size_t i = 0; i < text.size(); ++i)
-        Digit(text[i] - '0', textX + i * (digitW + digitGap), textY, digitW, digitH, thick, border);
+    // 왼쪽 아래 : 뇌 위에 정신력 %, 그 아래 "정신력"
+    const float margin = 36 * s, brainW = 170 * s, gap = 4 * s;
+    float brainH = brainW * UI_BRAIN.w / UI_BRAIN.z;
+    float labelH = label_.height * textScale;
+    float brainX = margin;
+    float brainY = margin + labelH + gap;
+    if (brain_) Rect(brainX, brainY, brainW, brainH, glm::vec3(1.0f), brain_);
+    Text(percent_, brainX + brainW * 0.5f, brainY + brainH * 0.5f, textScale, SANITY_GREEN);
+    Text(label_, brainX + brainW * 0.5f, margin + labelH * 0.5f, textScale, SANITY_GREEN);
+
+    // 상호작용할 수 있는 물체 오른쪽 옆 : E
+    if (!info.photo && key_) {
+        float kw = PROMPT_SIZE * s, kh = kw * UI_KEY.w / UI_KEY.z;
+        for (const glm::vec2& p : info.prompts)
+            Rect(p.x + PROMPT_GAP * s, p.y - kh * 0.5f, kw, kh, glm::vec3(1.0f), key_);
+    }
+
+    // 위쪽 가운데 : 오늘 날짜 메모지 (항상)
+    float topW = 300 * s;
+    DayNote(width * 0.5f, height - 24 * s - topW * UI_NOTE.w / UI_NOTE.z * 0.5f, topW, info.day, 1.0f);
+
+    // 날이 바뀔 때 : 검은 화면 + 가운데 큰 메모지에 Day N
+    if (info.darkness > 0.0f) Rect(0, 0, (float)width, (float)height, BLACK, 0, info.darkness);
+    if (info.note > 0.0f) DayNote(width * 0.5f, height * 0.5f, 620 * s, info.day, info.note);
 
     glBindVertexArray(0);
     glDisable(GL_BLEND);

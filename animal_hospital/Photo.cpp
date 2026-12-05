@@ -19,6 +19,13 @@ static bool LookingAt(const Camera& camera, const glm::vec3& target) {
     return dist < REACH && glm::dot(to / dist, camera.Front()) > AIM;
 }
 
+void Photo::AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const {
+    const glm::vec3& eye = camera.position;
+    if (eye.x > -9.1f || eye.x < -37.0f || eye.z < -67.9f || eye.z > -45.7f) return;   // 접수실 안에서만
+    for (const glm::vec3& p : { CAMERA_POS, FILE_POS })
+        if (glm::length(p - eye) < REACH) out.push_back(p);
+}
+
 static GLuint Load(const std::string& name) {
     std::string path = FindAsset(name);
     GLuint tex = path.empty() ? 0 : LoadTexture(path);

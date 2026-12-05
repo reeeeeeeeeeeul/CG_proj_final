@@ -74,6 +74,12 @@ bool Shutter::ButtonInReach(const Camera& camera) const {
     return dist < BUTTON_REACH && glm::dot(to / dist, camera.Front()) > 0.8f;
 }
 
+void Shutter::AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const {
+    const glm::vec3& eye = camera.position;
+    if (eye.x > -9.1f || eye.x < -37.0f || eye.z < -67.9f || eye.z > -45.7f) return;
+    if (glm::length(BUTTON - eye) < BUTTON_REACH) out.push_back(BUTTON);
+}
+
 bool Shutter::Close() {
     if (closing_) return false;
     closing_ = true;

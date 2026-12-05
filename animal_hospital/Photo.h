@@ -8,6 +8,7 @@
 #include "GLHeaders.h"
 #include "Camera.h"
 #include "Character.h"
+#include <vector>
 
 class Photo {
 public:
@@ -15,6 +16,8 @@ public:
     // 플레이어가 접수실 안에서 카메라 / 파일 철을 바라보고 있고 손이 닿는 거리인지
     bool CameraInReach(const Camera& camera) const;
     bool FileInReach(const Camera& camera) const;
+    // E 표시 : 손이 닿는 거리 안의 상호작용 대상 위치를 out 에 더한다 (바라보지 않아도)
+    void AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const;
     // 창 앞 손님의 사진 / 신분증을 띄운다. 손님이 없으면 false
     bool Take(const Character& character);
     bool ShowId(const Character& character);

@@ -29,12 +29,20 @@ public:
     // 누운 환자(또는 그 모니터)를 바라보고 있으면 E 를 이 환자에게 쓴다 (true).
     // 손에 든 아이템이 모니터의 약과 같으면 치료하고 아이템을 쓴다
     bool TryTreat(const Camera& camera, Items& items);
+    int AimedPatient(const Camera& camera) const;   // 바라보는 치료 전 환자 (없으면 -1)
+
+    // 병실 4개가 모두 차고 모두 치료했는지 (하루 끝)
+    bool AllTreated() const;
+    // 다음 날 : 환자와 손님을 모두 비우고 처음부터 다시 받는다
+    void NewDay();
 
     // 밖으로 나가게 한다. 이미 나가는 중이거나 아무도 없으면 false
     bool Leave();
 
     // 플레이어가 접수실 안에서 창 앞 손님을 바라보고 있고 손이 닿는 거리인지
     bool InReach(const Camera& camera) const;
+    // E 표시 : 손이 닿는 거리 안의 상호작용 창 앞 손님과 치료 전 환자 위치를 out 에 더한다 (바라보지 않아도)
+    void AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const;
     // 창 앞 손님을 빈 병실로 들여보내고 바로 다음 손님을 부른다 (병실이 모두 차면 더 부르지 않는다). 기다리는 손님이 없거나 병실이 꽉 찼으면 false
     // 미믹이면 병실로 가지 않고 그 자리에서 사라진다 (정신력 감소는 부르는 쪽에서)
     bool Admit();

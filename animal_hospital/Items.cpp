@@ -91,7 +91,7 @@ bool Items::Create() {
     return true;
 }
 
-bool Items::TryPickUp(const Camera& camera) {
+int Items::Aimed(const Camera& camera) const {
     // 손이 닿는 아이템 중에서 시선 방향에 가장 가까운 것을 고른다 (그림 가운데를 기준으로)
     glm::vec3 front = camera.Front();
     int best = -1;
@@ -103,6 +103,22 @@ bool Items::TryPickUp(const Camera& camera) {
         float aim = glm::dot(to / dist, front);
         if (aim > bestAim) { best = i; bestAim = aim; }
     }
+    return best;
+}
+
+void Items::AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const {
+    glm::vec3 best(0.0f);
+    float bestDist = REACH;
+    for (const auto& s : slots_) {
+        glm::vec3 p = s.pos + glm::vec3(0, ITEM_SIZE * 0.5f, 0);
+        float dist = glm::length(p - camera.position);
+        if (dist < bestDist) { best = p; bestDist = dist; }
+    }
+    if (bestDist < REACH) out.push_back(best);
+}
+
+bool Items::TryPickUp(const Camera& camera) {
+    int best = Aimed(camera);
     if (best < 0) return false;
 
     held_ = best;               // 선반의 아이템은 그대로 두고, 같은 아이템을 손에 든다 (들고 있던 것은 바뀐다)

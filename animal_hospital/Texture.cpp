@@ -7,6 +7,7 @@
 
 #pragma comment(lib, "windowscodecs.lib")
 #pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "gdi32.lib")
 
 #if __has_include("stb_image.h")
 #define STB_IMAGE_IMPLEMENTATION
@@ -134,4 +135,91 @@ GLuint CreateGridTexture(const glm::vec3& tile, const glm::vec3& line) {
             p[3] = 255;
         }
     return UploadTile(px, SIZE);
+}
+
+// 투명한 그림을 늘리거나 줄여도 가장자리가 깨끗하도록 (밉맵, 화면 밖으로 반복하지 않음)
+static GLuint UploadSprite(const unsigned char* px, int w, int h) {
+    GLuint tex;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    return tex;
+}
+
+std::vector<GLuint> LoadTextureRegions(const std::string& path, const std::vector<glm::ivec4>& rects) {
+    std::vector<GLuint> out(rects.size(), 0);
+    std::vector<unsigned char> px;
+    int w = 0, h = 0;
+    if (!LoadImageRGBA(path, px, w, h)) {
+        std::cerr << "[텍스처] 로딩 실패: " << path << "\n";
+        return out;
+    }
+    // 완전히 투명한 픽셀의 색을 검정으로 : 흰 바탕색이 테두리 밖으로 번져 보이지 않게
+    for (size_t i = 0; i < px.size(); i += 4)
+        if (px[i + 3] == 0) px[i] = px[i + 1] = px[i + 2] = 0;
+
+    for (size_t k = 0; k < rects.size(); ++k) {
+        glm::ivec4 r = rects[k];
+        r.x = glm::clamp(r.x, 0, w - 1);
+        r.y = glm::clamp(r.y, 0, h - 1);
+        r.z = glm::min(r.z, w - r.x);
+        r.w = glm::min(r.w, h - r.y);
+        // px 는 아래쪽 행부터 저장되어 있다
+        std::vector<unsigned char> part((size_t)r.z * r.w * 4);
+        int firstRow = h - (r.y + r.w);
+        for (int y = 0; y < r.w; ++y)
+            memcpy(&part[(size_t)y * r.z * 4], &px[((size_t)(firstRow + y) * w + r.x) * 4], (size_t)r.z * 4);
+        out[k] = UploadSprite(part.data(), r.z, r.w);
+    }
+    return out;
+}
+
+void MakeTextImage(TextImage& image, const std::wstring& text, int fontPx, int pad) {
+    // Windows GDI 로 흰 글자를 검은 바탕에 그린 뒤, 밝기를 알파로 쓴다
+    HDC dc = CreateCompatibleDC(nullptr);
+    HFONT font = CreateFontW(-fontPx, 0, 0, 0, FW_HEAVY, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                             CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Malgun Gothic");
+    HGDIOBJ oldFont = SelectObject(dc, font);
+    SIZE size{};
+    GetTextExtentPoint32W(dc, text.c_str(), (int)text.size(), &size);
+    int w = size.cx + pad * 2, h = size.cy + pad * 2;
+
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = h;          // 양수 = 아래쪽 행부터 (OpenGL 과 같은 순서)
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HGDIOBJ oldBmp = SelectObject(dc, bmp);
+    memset(bits, 0, (size_t)w * h * 4);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(255, 255, 255));
+    TextOutW(dc, pad, pad, text.c_str(), (int)text.size());
+    GdiFlush();
+
+    std::vector<unsigned char> px((size_t)w * h * 4);
+    const unsigned char* src = (const unsigned char*)bits;
+    for (size_t i = 0; i < (size_t)w * h; ++i) {
+        px[i * 4 + 0] = px[i * 4 + 1] = px[i * 4 + 2] = 255;
+        px[i * 4 + 3] = src[i * 4 + 1];     // 초록 채널 = 글자 덮인 정도
+    }
+    SelectObject(dc, oldBmp);
+    SelectObject(dc, oldFont);
+    DeleteObject(bmp);
+    DeleteObject(font);
+    DeleteDC(dc);
+
+    if (image.tex) glDeleteTextures(1, &image.tex);
+    image.tex = UploadSprite(px.data(), w, h);
+    image.width = w;
+    image.height = h;
 }

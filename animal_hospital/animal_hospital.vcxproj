@@ -161,6 +161,7 @@
     <ClCompile Include="Coffee.cpp" />
     <ClCompile Include="Sanity.cpp" />
     <ClCompile Include="Hud.cpp" />
+    <ClCompile Include="Day.cpp" />
     <ClCompile Include="Character.cpp" />
     <ClCompile Include="Shutter.cpp" />
     <ClCompile Include="Platform.cpp" />
@@ -183,6 +184,7 @@
     <ClInclude Include="Coffee.h" />
     <ClInclude Include="Sanity.h" />
     <ClInclude Include="Hud.h" />
+    <ClInclude Include="Day.h" />
     <ClInclude Include="Character.h" />
     <ClInclude Include="Shutter.h" />
     <ClInclude Include="Platform.h" />

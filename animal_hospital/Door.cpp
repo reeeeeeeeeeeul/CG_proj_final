@@ -48,18 +48,34 @@ glm::mat4 DoorSystem::Transform(const Door& d) {
     return glm::translate(m, -d.hinge);
 }
 
-void DoorSystem::Toggle(const Camera& camera) {
+int DoorSystem::Aimed(const Camera& camera) const {
     glm::vec2 eye(camera.position.x, camera.position.z);
     glm::vec2 look(cos(glm::radians(camera.yaw)), sin(glm::radians(camera.yaw)));
 
-    Door* best = nullptr;
+    int best = -1;
     float bestDist = REACH;
-    for (auto& d : doors_) {
-        glm::vec2 to = glm::vec2(d.center.x, d.center.z) - eye;
+    for (int i = 0; i < (int)doors_.size(); ++i) {
+        glm::vec2 to = glm::vec2(doors_[i].center.x, doors_[i].center.z) - eye;
         float dist = glm::length(to);
-        if (dist < bestDist && glm::dot(to, look) > 0.0f) { best = &d; bestDist = dist; }
+        if (dist < bestDist && glm::dot(to, look) > 0.0f) { best = i; bestDist = dist; }
     }
-    if (!best) return;
+    return best;
+}
+
+void DoorSystem::AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const {
+    const Door* best = nullptr;
+    float bestDist = REACH;
+    for (const auto& d : doors_) {
+        float dist = glm::length(glm::vec2(d.center.x - camera.position.x, d.center.z - camera.position.z));
+        if (dist < bestDist) { best = &d; bestDist = dist; }
+    }
+    if (best) out.push_back(best->center);
+}
+
+void DoorSystem::Toggle(const Camera& camera) {
+    int aimed = Aimed(camera);
+    if (aimed < 0) return;
+    Door* best = &doors_[aimed];
 
     if (best->target != 0.0f) best->target = 0.0f;                       // 닫기
     else best->target = best->outward;                                  // 복도 쪽으로 열기

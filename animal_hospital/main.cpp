@@ -20,7 +20,8 @@
 //    Coffee.*        : 접수실 커피 (E 키로 마시면 정신력 +15, 잔 3개)
 //    Items.*         : 복도 선반 4개의 약품 아이템 (E 키로 집어 오른손에 든다)
 //    Photo.*         : 접수대 카메라(사진)와 파일 철(신분증)로 손님 확인 (정상 / 미믹 판별)
-//    Hud.*           : 화면 오른쪽 아래 정신력 아이콘 + 숫자 (shader/hud.*)
+//    Hud.*           : 정신력(왼쪽 아래 뇌 + %), E 표시, Day 메모지(위쪽 가운데), 페이드 (shader/hud.*, resorce/ui.png)
+//    Day.*           : 하루 시작 / 끝 (환자 4명을 모두 치료하면 페이드 아웃 → 다음 날, Day 1 ~ 3)
 //    Screenshot.*    : 화면 저장 (P 키)
 //    Utils.*         : 경로/문자열 보조 함수
 //
@@ -43,6 +44,7 @@
 #include "Screenshot.h"
 #include "Sanity.h"
 #include "Hud.h"
+#include "Day.h"
 #include "Coffee.h"
 #include "Items.h"
 #include "Photo.h"
@@ -76,10 +78,45 @@ const int WRONG_REJECT_PENALTY = 50;   // 정상 손님을 내쫓았을 때 정�
 Coffee coffee;
 Items items;
 Photo photo;
+Day day;
 int winW = 1280, winH = 720;
 bool firstMouse = true;
 double lastX = 0, lastY = 0;
 bool screenshotRequested = false;
+
+// E 표시 : 손이 닿는 거리 안의 상호작용 대상(KeyCallback 의 E 처리와 같은 대상들)을 화면 좌표로 옮긴다
+std::vector<glm::vec2> InteractPrompts(const glm::mat4& viewProjection) {
+    std::vector<glm::vec2> screen;
+    if (day.Busy() || photo.IsShowing()) return screen;
+    std::vector<glm::vec3> world;
+    photo.AddPrompts(camera, world);
+    if (hasCharacter) character.AddPrompts(camera, world);
+    shutter.AddPrompts(camera, world);
+    coffee.AddPrompts(camera, world);
+    items.AddPrompts(camera, world);
+    doors.AddPrompts(camera, world);
+    for (const glm::vec3& p : world) {
+        glm::vec4 clip = viewProjection * glm::vec4(p, 1.0f);
+        if (clip.w <= 0.1f) continue;                     // 카메라 뒤
+        glm::vec2 ndc = glm::vec2(clip) / clip.w;
+        if (glm::abs(ndc.x) > 1.0f || glm::abs(ndc.y) > 1.0f) continue;   // 화면 밖
+        screen.push_back((ndc * 0.5f + 0.5f) * glm::vec2(winW, winH));
+    }
+    return screen;
+}
+
+// 다음 날 : 손님·환자·커피·아이템·셔터를 처음 상태로 되돌리고 정문 안쪽에서 다시 시작한다 (정신력은 이어진다)
+void StartNewDay() {
+    if (hasCharacter) character.NewDay();
+    coffee.Refill();
+    items.DropHeld();
+    shutter.Open();
+    photo.Close();
+    Camera start;
+    camera.position = start.position;
+    camera.yaw = start.yaw;
+    camera.pitch = start.pitch;
+}
 
 // ---------------------------------------------------------------------
 //  콜백
@@ -89,6 +126,7 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     switch (key) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
     case GLFW_KEY_E:
+        if (day.Busy()) break;      // 화면이 바뀌는 중에는 아무것도 하지 않는다
         // 사진이 떠 있으면 먼저 닫는다
         // 그 외에는 바라보는 대상에 따라 : 카메라 → 파일 철 → 창 앞 손님(병실로 보내기) → 셔터 버튼 → 누운 환자(치료) → 커피 → 선반 아이템 → 문 순서로 확인
         if (photo.IsShowing()) photo.Close();
@@ -245,6 +283,7 @@ int main(int argc, char** argv) {
     if (!photo.Create()) return -1;
     Hud hud;
     if (!hud.Create()) return -1;
+    day.Start(autoShot.empty());    // 확인용 스크린샷은 Day 1 화면 없이 바로 찍는다
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_MULTISAMPLE);
@@ -270,12 +309,13 @@ int main(int argc, char** argv) {
             fpsFrames = 0;
         }
 
-        camera.Update(window, dt, &world);
+        if (day.Update(dt, hasCharacter && character.AllTreated())) StartNewDay();
+        if (!day.Busy()) camera.Update(window, dt, &world);     // 화면이 바뀌는 중에는 움직이지 않는다
         doors.Update(dt, model, world, camera);
         // 새 손님이 들어오기 시작하면 셔터를 다시 올린다
         if (hasCharacter && character.Update(dt, doors)) shutter.Open();
         shutter.Update(dt);
-        sanity.Update(dt);
+        if (!day.Busy()) sanity.Update(dt);
 
         outline.Begin(winW, winH, glm::vec3(0.55f, 0.70f, 0.85f));
 
@@ -305,7 +345,15 @@ int main(int argc, char** argv) {
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
         outline.End(camera.nearPlane, camera.farPlane);
-        hud.Draw(winW, winH, sanity.Value(), photo.Texture());     // 3D 장면 위에 2D 정보를 겹쳐 그린다
+        // 3D 장면 위에 2D 정보를 겹쳐 그린다
+        HudInfo info;
+        info.sanity = sanity.Value();
+        info.photo = photo.Texture();
+        info.prompts = InteractPrompts(camera.ProjectionMatrix((float)winW / std::max(winH, 1)) * camera.ViewMatrix());
+        info.day = day.Number();
+        info.darkness = day.Darkness();
+        info.note = day.Note();
+        hud.Draw(winW, winH, info);
 
         ++frame;
         if (screenshotRequested) {

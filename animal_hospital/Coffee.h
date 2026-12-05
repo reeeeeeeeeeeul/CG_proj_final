@@ -20,6 +20,9 @@ public:
     void Create(Model& model);
     // 바라보는 커피잔을 마신다. 마셨으면 true
     bool TryDrink(const Camera& camera, Sanity& sanity);
+    int Aimed(const Camera& camera) const;  // 손이 닿고 바라보는 잔 (없으면 -1)
+    // E 표시 : 손이 닿는 거리 안의 상호작용 가장 가까운 잔 위치를 out 에 더한다 (바라보지 않아도)
+    void AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const;
     void Refill();                          // 잔을 모두 다시 채운다 (다음 날 등)
 
 private:

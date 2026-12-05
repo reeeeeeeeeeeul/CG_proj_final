@@ -191,6 +191,18 @@ bool Character::InReach(const Camera& camera) const {
     return dist < REACH && glm::dot(to / dist, camera.Front()) > AIM;
 }
 
+void Character::AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const {
+    const glm::vec3& eye = camera.position;
+    bool office = !(eye.x > -9.1f || eye.x < -37.0f || eye.z < -67.9f || eye.z > -45.7f);
+    glm::vec3 guest = guest_.position + glm::vec3(0.0f, 3.0f, 0.0f);
+    if (state_ == State::Waiting && office && glm::length(guest - eye) < REACH) out.push_back(guest);
+    for (const auto& p : patients_) {
+        if (!p.inBed || p.treated) continue;
+        glm::vec3 body = BodyCenter(WARDS[p.ward]);
+        if (glm::length(body - eye) < TREAT_REACH) out.push_back(body);
+    }
+}
+
 bool Character::Admit() {
     if (state_ != State::Waiting) return false;
 
@@ -360,28 +372,44 @@ void Character::DrawBody(const Shader& shader, const Walker& w, bool walking, fl
 
 bool Character::TryTreat(const Camera& camera, Items& items) {
     static const char* NAMES[Items::COLOR_COUNT] = { "구급상자(빨강)", "수액(파랑)", "캡슐 약(초록)", "반창고(흰색)" };
-    for (auto& p : patients_) {
+    int aimed = AimedPatient(camera);
+    if (aimed < 0) return false;
+    Patient& p = patients_[aimed];
+    if (items.HeldColor() == p.need) {
+        p.treated = true;
+        items.DropHeld();
+        std::cout << "[치료] 병실 " << p.ward + 1 << " 치료 완료\n";
+    }
+    else std::cout << "[치료] 병실 " << p.ward + 1 << " 환자에게 필요한 아이템 : " << NAMES[p.need] << "\n";
+    return true;
+}
+
+int Character::AimedPatient(const Camera& camera) const {
+    for (int i = 0; i < (int)patients_.size(); ++i) {
+        const Patient& p = patients_[i];
         if (!p.inBed || p.treated) continue;
         const Ward& w = WARDS[p.ward];
         // 누운 몸 가운데 또는 머리 위 모니터를 바라보고 있는지
-        glm::vec3 body = BodyCenter(w);
-        bool looking = false;
-        for (const glm::vec3& target : { body, w.screen }) {
+        for (const glm::vec3& target : { BodyCenter(w), w.screen }) {
             glm::vec3 to = target - camera.position;
             float dist = glm::length(to);
-            looking = looking || (dist < TREAT_REACH && glm::dot(to / dist, camera.Front()) > TREAT_AIM);
+            if (dist < TREAT_REACH && glm::dot(to / dist, camera.Front()) > TREAT_AIM) return i;
         }
-        if (!looking) continue;
-
-        if (items.HeldColor() == p.need) {
-            p.treated = true;
-            items.DropHeld();
-            std::cout << "[치료] 병실 " << p.ward + 1 << " 치료 완료\n";
-        }
-        else std::cout << "[치료] 병실 " << p.ward + 1 << " 환자에게 필요한 아이템 : " << NAMES[p.need] << "\n";
-        return true;
     }
-    return false;
+    return -1;
+}
+
+bool Character::AllTreated() const {
+    if (!WardsFull()) return false;
+    for (const auto& p : patients_) if (!p.treated) return false;
+    return true;
+}
+
+void Character::NewDay() {
+    patients_.clear();
+    effects_.clear();
+    state_ = State::Gone;       // 잠시 뒤 첫 손님이 정문에 선다
+    goneTime_ = 0.0f;
 }
 
 void Character::DrawEffects(const Shader& shader, const Camera& camera) const {

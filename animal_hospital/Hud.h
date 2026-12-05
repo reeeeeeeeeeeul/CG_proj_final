@@ -1,26 +1,47 @@
 // =====================================================================
-//  Hud.h : 화면 위에 겹쳐 그리는 2D 정보 (오른쪽 아래 정신력 아이콘 + 숫자)
-//  직각 투영(glm::ortho)으로 화면 픽셀 좌표에 사각형을 그린다.
+//  Hud.h : 화면 위에 겹쳐 그리는 2D 정보
+//    왼쪽 아래 : 뇌 그림 + 정신력 % (초록 글씨, 검은 테두리) + "정신력"
+//    물체 옆 : 손이 닿는 거리의 상호작용 대상마다 E 표시
+//    위쪽 가운데 : 오늘 날짜 (노란 메모지에 Day N, 항상)
+//    날이 바뀔 때 : 화면을 검게 덮고 가운데 큰 메모지에 Day N
+//  그림은 resorce/ui.png 에서 잘라 쓴다. 직각 투영(glm::ortho)으로 화면 픽셀 좌표에 사각형을 그린다.
 // =====================================================================
 #pragma once
 #include "GLHeaders.h"
 #include "Shader.h"
+#include "Texture.h"
+#include <vector>
+
+struct HudInfo {
+    int sanity = 100;           // 정신력 (0 ~ 100)
+    GLuint photo = 0;           // 0 이 아니면 화면 가운데에 사진을 크게 띄운다
+    std::vector<glm::vec2> prompts; // E 를 띄울 화면 위치 (픽셀, 왼쪽 아래 원점) : 상호작용할 수 있는 물체 자리
+    int day = 1;                // 메모지에 쓸 날짜 (1 ~ 3)
+    float darkness = 0.0f;      // 화면을 덮는 검은색 (0 ~ 1, 페이드)
+    float note = 0.0f;          // Day 메모지 불투명도 (0 ~ 1)
+};
 
 class Hud {
 public:
+    static constexpr int DAY_COUNT = 3;     // ui.png 에 있는 Day 그림 수
+
     bool Create();
     // 3D 장면을 화면에 그린 뒤 호출한다
-    // photo 가 0 이 아니면 화면 가운데에 사진을 크게 띄운다
-    void Draw(int width, int height, int sanity, GLuint photo = 0);
+    void Draw(int width, int height, const HudInfo& info);
 
 private:
     // 화면 픽셀 좌표 (x, y) 에서 시작하는 w x h 사각형
     void Rect(float x, float y, float w, float h, const glm::vec3& color, GLuint tex = 0, float opacity = 1.0f);
-    // 7-세그먼트 모양 숫자 한 개 (x, y = 왼쪽 아래)
-    void Digit(int d, float x, float y, float w, float h, float thick, float border);
+    // 글자 : 가운데가 (cx, cy), 높이가 글자 텍스처 높이 x scale
+    void Text(const TextImage& t, float cx, float cy, float scale, const glm::vec3& color, float opacity = 1.0f);
+    // 찢어진 노란 메모지에 Day N : 가운데가 (cx, cy), 너비 noteW
+    void DayNote(float cx, float cy, float noteW, int day, float opacity);
 
     Shader shader_;
     glm::mat4 projection_{ 1.0f };
     GLuint vao_ = 0, vbo_ = 0;
-    GLuint iconTex_ = 0;
+    GLuint brain_ = 0, key_ = 0, note_ = 0;     // ui.png 에서 잘라 낸 그림
+    GLuint days_[DAY_COUNT] = {};
+    TextImage percent_, label_;                  // "00%", "정신력"
+    int shownSanity_ = -1;                       // percent_ 에 그려 둔 값
 };

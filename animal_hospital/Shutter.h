@@ -6,6 +6,7 @@
 #include "GLHeaders.h"
 #include "Shader.h"
 #include "Camera.h"
+#include <vector>
 
 class Shutter {
 public:
@@ -15,6 +16,8 @@ public:
 
     // 플레이어가 접수실 안에서 버튼을 바라보고 있고 손이 닿는 거리인지
     bool ButtonInReach(const Camera& camera) const;
+    // E 표시 : 손이 닿는 거리 안의 상호작용 대상 위치를 out 에 더한다 (바라보지 않아도)
+    void AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const;
     // 셔터를 내린다. 이미 내려가 있거나 내려가는 중이면 false
     bool Close();
     void Open();                    // 셔터를 올린다

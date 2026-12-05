@@ -23,20 +23,37 @@ void Coffee::Create(Model& model) {
     }
 }
 
-bool Coffee::TryDrink(const Camera& camera, Sanity& sanity) {
+int Coffee::Aimed(const Camera& camera) const {
     // 손이 닿는 잔 중에서 시선 방향에 가장 가까운 잔을 고른다
     glm::vec3 front = camera.Front();
-    Cup* best = nullptr;
+    int best = -1;
     float bestAim = AIM;
-    for (auto& c : cups_) {
+    for (int i = 0; i < (int)cups_.size(); ++i) {
+        const Cup& c = cups_[i];
         if (!model_->parts[c.part].visible) continue;
         glm::vec3 to = c.center - camera.position;
         float dist = glm::length(to);
         if (dist > REACH) continue;
         float aim = glm::dot(to / dist, front);
-        if (aim > bestAim) { best = &c; bestAim = aim; }
+        if (aim > bestAim) { best = i; bestAim = aim; }
     }
-    if (!best) return false;
+    return best;
+}
+
+void Coffee::AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const {
+    const Cup* best = nullptr;
+    float bestDist = REACH;
+    for (const auto& c : cups_) {
+        float dist = glm::length(c.center - camera.position);
+        if (model_->parts[c.part].visible && dist < bestDist) { best = &c; bestDist = dist; }
+    }
+    if (best) out.push_back(best->center);
+}
+
+bool Coffee::TryDrink(const Camera& camera, Sanity& sanity) {
+    int aimed = Aimed(camera);
+    if (aimed < 0) return false;
+    Cup* best = &cups_[aimed];
 
     if (sanity.Value() >= Sanity::MAX) {
         std::cout << "[커피] 정신력이 가득 차 있어 마시지 않았습니다\n";
