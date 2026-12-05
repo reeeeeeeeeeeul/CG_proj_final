@@ -265,7 +265,7 @@ bool Character::Update(float dt, DoorSystem& doors) {
 
         // 병실 문에 가까워지면 문을 연다
         if (b.next >= last - 2 && glm::length(w.door - b.position) < DOOR_OPEN_DIST)
-            doors.OpenAt(w.door, b.position);
+            doors.OpenAt(w.door);
 
         // 침대로 뛰어오르는 동안 등을 베개 쪽으로 돌리고, 뒤로 넘어가며 눕는다
         bool toBed = b.next == last;
