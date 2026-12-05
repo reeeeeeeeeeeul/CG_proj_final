@@ -2,6 +2,7 @@
 #include "Utils.h"
 #include <string>
 #include <iostream>
+#include <algorithm>
 
 // ui.png 안의 그림 위치 (x, y, 폭, 높이), 그림 왼쪽 위 기준 픽셀
 static const glm::ivec4 UI_KEY(230, 170, 396, 399);         // E 키
@@ -21,6 +22,11 @@ static const glm::vec3 BLACK(0.0f);
 static const float PROMPT_SIZE = 96.0f;   // 1080p 기준 E 표시 너비 (픽셀)
 static const int PROMPT_FONT = 34;         // 1080p 기준 E 옆 설명 글자 크기
 static const float PROMPT_GAP = 30.0f;    // 물체 가운데에서 E 까지 오른쪽으로 띄우는 거리
+static const int POPUP_FONT = 40;          // 깎인 정신력 "-N" 글자 크기
+static const glm::vec3 POPUP_RED(1.0f, 0.22f, 0.20f);
+static const float POPUP_TIME = 1.6f;      // 떠 있는 시간 (초)
+static const float POPUP_RISE = 50.0f;     // 그동안 위로 떠오르는 거리 (1080p 픽셀)
+static const float POPUP_FADE = 0.6f;      // 마지막 이 시간 동안 서서히 사라진다
 
 bool Hud::Create() {
     if (!shader_.Load(FindAsset("shader/hud.vert"), FindAsset("shader/hud.frag"))) return false;
@@ -128,6 +134,27 @@ void Hud::Draw(int width, int height, const HudInfo& info) {
     if (brain_) Rect(brainX, brainY, brainW, brainH, glm::vec3(1.0f), brain_);
     Text(percent_, brainX + brainW * 0.5f, brainY + brainH * 0.5f, textScale, SANITY_GREEN);
     Text(label_, brainX + brainW * 0.5f, margin + labelH * 0.5f, textScale, SANITY_GREEN);
+
+    // 정신력이 깎였으면 깎인 양을 뇌 위에 띄운다 (회복이나 새 날로 늘어난 것은 띄우지 않는다)
+    if (lastSanity_ >= 0 && info.sanity < lastSanity_) popups_.push_back({ lastSanity_ - info.sanity, 0.0f });
+    lastSanity_ = info.sanity;
+    for (Popup& p : popups_) {
+        p.age += info.dt;
+        auto it = popupText_.find(p.amount);
+        if (it == popupText_.end()) {
+            it = popupText_.emplace(p.amount, TextImage()).first;
+            MakeTextImage(it->second, L"-" + std::to_wstring(p.amount), POPUP_FONT * TEXT_SUPERSAMPLE,
+                          (OUTLINE + 2) * TEXT_SUPERSAMPLE);
+        }
+        float t = glm::min(p.age / POPUP_TIME, 1.0f);
+        float rise = POPUP_RISE * s * (1.0f - (1.0f - t) * (1.0f - t));       // 처음엔 빨리, 점점 천천히
+        float opacity = glm::clamp((POPUP_TIME - p.age) / POPUP_FADE, 0.0f, 1.0f);
+        const TextImage& img = it->second;
+        Text(img, brainX + brainW * 0.5f, brainY + brainH + img.height * textScale * 0.5f + rise,
+             textScale, POPUP_RED, opacity);
+    }
+    popups_.erase(std::remove_if(popups_.begin(), popups_.end(),
+                                 [](const Popup& p) { return p.age >= POPUP_TIME; }), popups_.end());
 
     // 상호작용할 수 있는 물체 오른쪽 옆 : E
     if (!info.photo && key_) {

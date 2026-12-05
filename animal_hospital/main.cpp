@@ -409,6 +409,7 @@ int main(int argc, char** argv) {
         info.day = day.Number();
         info.darkness = day.Darkness();
         info.note = day.Note();
+        info.dt = dt;
         hud.Draw(winW, winH, info);
 
         ++frame;

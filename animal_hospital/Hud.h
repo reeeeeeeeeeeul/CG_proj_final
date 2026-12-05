@@ -1,6 +1,6 @@
 // =====================================================================
 //  Hud.h : 화면 위에 겹쳐 그리는 2D 정보
-//    왼쪽 아래 : 뇌 그림 + 정신력 % (초록 글씨, 검은 테두리) + "정신력"
+//    왼쪽 아래 : 뇌 그림 + 정신력 % (초록 글씨, 검은 테두리) + "정신력", 깎이면 뇌 위에 빨간 "-N"
 //    물체 옆 : 손이 닿는 거리의 상호작용 대상마다 E 표시 + 무엇인지 (사진 찍기, 문 열기, 약 이름 등)
 //    위쪽 가운데 : 오늘 날짜 (노란 메모지에 Day N, 항상)
 //    날이 바뀔 때 : 화면을 검게 덮고 가운데 큰 메모지에 Day N
@@ -26,6 +26,7 @@ struct HudInfo {
     int day = 1;                // 메모지에 쓸 날짜 (1 ~ 3)
     float darkness = 0.0f;      // 화면을 덮는 검은색 (0 ~ 1, 페이드)
     float note = 0.0f;          // Day 메모지 불투명도 (0 ~ 1)
+    float dt = 0.0f;            // 지난 프레임부터 흐른 시간 (깎인 정신력 숫자 애니메이션)
 };
 
 class Hud {
@@ -52,4 +53,9 @@ private:
     TextImage percent_, label_;                  // "00%", "정신력"
     std::map<std::wstring, TextImage> prompts_;  // E 옆 설명 글자 (처음 쓸 때 만든다)
     int shownSanity_ = -1;                       // percent_ 에 그려 둔 값
+    // 정신력이 깎이면 뇌 위에 "-N" 이 떠올랐다가 서서히 사라진다
+    struct Popup { int amount; float age; };
+    std::vector<Popup> popups_;
+    std::map<int, TextImage> popupText_;         // 깎인 양별 "-N" 글자 (처음 쓸 때 만든다)
+    int lastSanity_ = -1;                        // 지난 프레임의 정신력
 };
