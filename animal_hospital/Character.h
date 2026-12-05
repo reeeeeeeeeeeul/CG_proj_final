@@ -9,6 +9,7 @@
 #include "Model.h"
 #include "Shader.h"
 #include "Camera.h"
+#include "Prompt.h"
 #include "Door.h"
 #include "Items.h"
 #include <vector>
@@ -42,7 +43,7 @@ public:
     // 플레이어가 접수실 안에서 창 앞 손님을 바라보고 있고 손이 닿는 거리인지
     bool InReach(const Camera& camera) const;
     // E 표시 : 손이 닿는 거리 안의 상호작용 창 앞 손님과 치료 전 환자 위치를 out 에 더한다 (바라보지 않아도)
-    void AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const;
+    void AddPrompts(const Camera& camera, std::vector<Prompt>& out) const;
     // 창 앞 손님을 빈 병실로 들여보내고 바로 다음 손님을 부른다 (병실이 모두 차면 더 부르지 않는다). 기다리는 손님이 없거나 병실이 꽉 찼으면 false
     // 미믹이면 병실로 가지 않고 그 자리에서 사라진다 (정신력 감소는 부르는 쪽에서)
     bool Admit();

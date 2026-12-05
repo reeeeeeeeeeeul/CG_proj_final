@@ -6,6 +6,7 @@
 #include "GLHeaders.h"
 #include "Shader.h"
 #include "Camera.h"
+#include "Prompt.h"
 #include <vector>
 
 class Items {
@@ -17,7 +18,7 @@ public:
     bool TryPickUp(const Camera& camera);
     int Aimed(const Camera& camera) const;  // 손이 닿고 바라보는 아이템 (없으면 -1)
     // E 표시 : 손이 닿는 거리 안의 상호작용 가장 가까운 아이템 위치를 out 에 더한다 (바라보지 않아도)
-    void AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const;
+    void AddPrompts(const Camera& camera, std::vector<Prompt>& out) const;
     void Draw(const Shader& shader, const Camera& camera) const;
 
     int HeldColor() const;          // 들고 있는 아이템 색 (없으면 -1)

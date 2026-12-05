@@ -185,6 +185,7 @@
     <ClInclude Include="Sanity.h" />
     <ClInclude Include="Hud.h" />
     <ClInclude Include="Day.h" />
+    <ClInclude Include="Prompt.h" />
     <ClInclude Include="Character.h" />
     <ClInclude Include="Shutter.h" />
     <ClInclude Include="Platform.h" />

@@ -62,14 +62,14 @@ int DoorSystem::Aimed(const Camera& camera) const {
     return best;
 }
 
-void DoorSystem::AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const {
+void DoorSystem::AddPrompts(const Camera& camera, std::vector<Prompt>& out) const {
     const Door* best = nullptr;
     float bestDist = REACH;
     for (const auto& d : doors_) {
         float dist = glm::length(glm::vec2(d.center.x - camera.position.x, d.center.z - camera.position.z));
         if (dist < bestDist) { best = &d; bestDist = dist; }
     }
-    if (best) out.push_back(best->center);
+    if (best) out.push_back({ best->center, best->target != 0.0f ? L"문 닫기" : L"문 열기" });
 }
 
 void DoorSystem::Toggle(const Camera& camera) {

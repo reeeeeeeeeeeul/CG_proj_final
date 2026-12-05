@@ -106,15 +106,15 @@ int Items::Aimed(const Camera& camera) const {
     return best;
 }
 
-void Items::AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const {
-    glm::vec3 best(0.0f);
+void Items::AddPrompts(const Camera& camera, std::vector<Prompt>& out) const {
+    static const wchar_t* NAMES[COLOR_COUNT] = { L"구급상자", L"수액", L"캡슐 약", L"반창고" };
+    const Slot* best = nullptr;
     float bestDist = REACH;
     for (const auto& s : slots_) {
-        glm::vec3 p = s.pos + glm::vec3(0, ITEM_SIZE * 0.5f, 0);
-        float dist = glm::length(p - camera.position);
-        if (dist < bestDist) { best = p; bestDist = dist; }
+        float dist = glm::length(s.pos + glm::vec3(0, ITEM_SIZE * 0.5f, 0) - camera.position);
+        if (dist < bestDist) { best = &s; bestDist = dist; }
     }
-    if (bestDist < REACH) out.push_back(best);
+    if (best) out.push_back({ best->pos + glm::vec3(0, ITEM_SIZE * 0.5f, 0), NAMES[best->color] });
 }
 
 bool Items::TryPickUp(const Camera& camera) {

@@ -19,6 +19,7 @@ static const int OUTLINE = 4;                               // 1080p 기준 테�
 static const glm::vec3 SANITY_GREEN(0.30f, 0.92f, 0.32f);
 static const glm::vec3 BLACK(0.0f);
 static const float PROMPT_SIZE = 96.0f;   // 1080p 기준 E 표시 너비 (픽셀)
+static const int PROMPT_FONT = 34;         // 1080p 기준 E 옆 설명 글자 크기
 static const float PROMPT_GAP = 30.0f;    // 물체 가운데에서 E 까지 오른쪽으로 띄우는 거리
 
 bool Hud::Create() {
@@ -131,8 +132,18 @@ void Hud::Draw(int width, int height, const HudInfo& info) {
     // 상호작용할 수 있는 물체 오른쪽 옆 : E
     if (!info.photo && key_) {
         float kw = PROMPT_SIZE * s, kh = kw * UI_KEY.w / UI_KEY.z;
-        for (const glm::vec2& p : info.prompts)
-            Rect(p.x + PROMPT_GAP * s, p.y - kh * 0.5f, kw, kh, glm::vec3(1.0f), key_);
+        for (const HudPrompt& p : info.prompts) {
+            float x = p.position.x + PROMPT_GAP * s, y = p.position.y;
+            Rect(x, y - kh * 0.5f, kw, kh, glm::vec3(1.0f), key_);
+            // 설명 : E 오른쪽에 흰 글씨 + 검은 테두리
+            auto it = prompts_.find(p.label);
+            if (it == prompts_.end()) {
+                it = prompts_.emplace(p.label, TextImage()).first;
+                MakeTextImage(it->second, p.label, PROMPT_FONT * TEXT_SUPERSAMPLE, (OUTLINE + 2) * TEXT_SUPERSAMPLE);
+            }
+            const TextImage& t = it->second;
+            Text(t, x + kw + 4 * s + t.width * textScale * 0.5f, y, textScale, glm::vec3(1.0f));
+        }
     }
 
     // 위쪽 가운데 : 오늘 날짜 메모지 (항상)

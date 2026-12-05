@@ -1,7 +1,7 @@
 // =====================================================================
 //  Hud.h : 화면 위에 겹쳐 그리는 2D 정보
 //    왼쪽 아래 : 뇌 그림 + 정신력 % (초록 글씨, 검은 테두리) + "정신력"
-//    물체 옆 : 손이 닿는 거리의 상호작용 대상마다 E 표시
+//    물체 옆 : 손이 닿는 거리의 상호작용 대상마다 E 표시 + 무엇인지 (사진 찍기, 문 열기, 약 이름 등)
 //    위쪽 가운데 : 오늘 날짜 (노란 메모지에 Day N, 항상)
 //    날이 바뀔 때 : 화면을 검게 덮고 가운데 큰 메모지에 Day N
 //  그림은 resorce/ui.png 에서 잘라 쓴다. 직각 투영(glm::ortho)으로 화면 픽셀 좌표에 사각형을 그린다.
@@ -11,11 +11,18 @@
 #include "Shader.h"
 #include "Texture.h"
 #include <vector>
+#include <map>
+#include <string>
+
+struct HudPrompt {
+    glm::vec2 position{ 0.0f };     // 화면 픽셀 (왼쪽 아래 원점) : 상호작용할 수 있는 물체 자리
+    const wchar_t* label = L"";     // E 오른쪽에 적을 설명
+};
 
 struct HudInfo {
     int sanity = 100;           // 정신력 (0 ~ 100)
     GLuint photo = 0;           // 0 이 아니면 화면 가운데에 사진을 크게 띄운다
-    std::vector<glm::vec2> prompts; // E 를 띄울 화면 위치 (픽셀, 왼쪽 아래 원점) : 상호작용할 수 있는 물체 자리
+    std::vector<HudPrompt> prompts; // 물체 옆에 띄울 E 와 설명
     int day = 1;                // 메모지에 쓸 날짜 (1 ~ 3)
     float darkness = 0.0f;      // 화면을 덮는 검은색 (0 ~ 1, 페이드)
     float note = 0.0f;          // Day 메모지 불투명도 (0 ~ 1)
@@ -43,5 +50,6 @@ private:
     GLuint brain_ = 0, key_ = 0, note_ = 0;     // ui.png 에서 잘라 낸 그림
     GLuint days_[DAY_COUNT] = {};
     TextImage percent_, label_;                  // "00%", "정신력"
+    std::map<std::wstring, TextImage> prompts_;  // E 옆 설명 글자 (처음 쓸 때 만든다)
     int shownSanity_ = -1;                       // percent_ 에 그려 둔 값
 };

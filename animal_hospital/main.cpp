@@ -85,22 +85,22 @@ double lastX = 0, lastY = 0;
 bool screenshotRequested = false;
 
 // E 표시 : 손이 닿는 거리 안의 상호작용 대상(KeyCallback 의 E 처리와 같은 대상들)을 화면 좌표로 옮긴다
-std::vector<glm::vec2> InteractPrompts(const glm::mat4& viewProjection) {
-    std::vector<glm::vec2> screen;
+std::vector<HudPrompt> InteractPrompts(const glm::mat4& viewProjection) {
+    std::vector<HudPrompt> screen;
     if (day.Busy() || photo.IsShowing()) return screen;
-    std::vector<glm::vec3> world;
+    std::vector<Prompt> world;
     photo.AddPrompts(camera, world);
     if (hasCharacter) character.AddPrompts(camera, world);
     shutter.AddPrompts(camera, world);
     coffee.AddPrompts(camera, world);
     items.AddPrompts(camera, world);
     doors.AddPrompts(camera, world);
-    for (const glm::vec3& p : world) {
-        glm::vec4 clip = viewProjection * glm::vec4(p, 1.0f);
+    for (const Prompt& p : world) {
+        glm::vec4 clip = viewProjection * glm::vec4(p.position, 1.0f);
         if (clip.w <= 0.1f) continue;                     // 카메라 뒤
         glm::vec2 ndc = glm::vec2(clip) / clip.w;
         if (glm::abs(ndc.x) > 1.0f || glm::abs(ndc.y) > 1.0f) continue;   // 화면 밖
-        screen.push_back((ndc * 0.5f + 0.5f) * glm::vec2(winW, winH));
+        screen.push_back({ (ndc * 0.5f + 0.5f) * glm::vec2(winW, winH), p.label });
     }
     return screen;
 }

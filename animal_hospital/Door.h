@@ -6,6 +6,7 @@
 #include "Model.h"
 #include "Collision.h"
 #include "Camera.h"
+#include "Prompt.h"
 #include <string>
 #include <vector>
 
@@ -20,7 +21,7 @@ public:
     void Toggle(const Camera& camera);
     int Aimed(const Camera& camera) const;  // Toggle 이 여닫을 문 (없으면 -1)
     // E 표시 : 손이 닿는 거리 안의 상호작용 가장 가까운 문의 손잡이 높이 가운데를 out 에 더한다 (바라보지 않아도)
-    void AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const;
+    void AddPrompts(const Camera& camera, std::vector<Prompt>& out) const;
     // pos 에 있는 문을 연다 / 닫는다 (손님이 병실에 드나들 때)
     void OpenAt(const glm::vec3& pos);
     void CloseAt(const glm::vec3& pos);

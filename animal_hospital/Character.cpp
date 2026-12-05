@@ -191,15 +191,15 @@ bool Character::InReach(const Camera& camera) const {
     return dist < REACH && glm::dot(to / dist, camera.Front()) > AIM;
 }
 
-void Character::AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const {
+void Character::AddPrompts(const Camera& camera, std::vector<Prompt>& out) const {
     const glm::vec3& eye = camera.position;
     bool office = !(eye.x > -9.1f || eye.x < -37.0f || eye.z < -67.9f || eye.z > -45.7f);
     glm::vec3 guest = guest_.position + glm::vec3(0.0f, 3.0f, 0.0f);
-    if (state_ == State::Waiting && office && glm::length(guest - eye) < REACH) out.push_back(guest);
+    if (state_ == State::Waiting && office && glm::length(guest - eye) < REACH) out.push_back({ guest, L"병실로 보내기" });
     for (const auto& p : patients_) {
         if (!p.inBed || p.treated) continue;
         glm::vec3 body = BodyCenter(WARDS[p.ward]);
-        if (glm::length(body - eye) < TREAT_REACH) out.push_back(body);
+        if (glm::length(body - eye) < TREAT_REACH) out.push_back({ body, L"치료하기" });
     }
 }
 

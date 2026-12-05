@@ -40,14 +40,14 @@ int Coffee::Aimed(const Camera& camera) const {
     return best;
 }
 
-void Coffee::AddPrompts(const Camera& camera, std::vector<glm::vec3>& out) const {
+void Coffee::AddPrompts(const Camera& camera, std::vector<Prompt>& out) const {
     const Cup* best = nullptr;
     float bestDist = REACH;
     for (const auto& c : cups_) {
         float dist = glm::length(c.center - camera.position);
         if (model_->parts[c.part].visible && dist < bestDist) { best = &c; bestDist = dist; }
     }
-    if (best) out.push_back(best->center);
+    if (best) out.push_back({ best->center, L"커피 마시기" });
 }
 
 bool Coffee::TryDrink(const Camera& camera, Sanity& sanity) {
