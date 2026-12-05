@@ -39,12 +39,13 @@ bool Hud::Create() {
     return true;
 }
 
-void Hud::Rect(float x, float y, float w, float h, const glm::vec3& color, GLuint tex) {
+void Hud::Rect(float x, float y, float w, float h, const glm::vec3& color, GLuint tex, float opacity) {
     // 직각 투영 * 이동 * 크기 : 0~1 사각형을 (x, y) 위치의 w x h 크기로
     glm::mat4 m = glm::translate(glm::mat4(1.0f), glm::vec3(x, y, 0.0f));
     m = glm::scale(m, glm::vec3(w, h, 1.0f));
     shader_.SetMat4("transform", projection_ * m);
     shader_.SetVec3("color", color);
+    shader_.SetFloat("opacity", opacity);
     shader_.SetInt("useTexture", tex != 0);
     if (tex) {
         glActiveTexture(GL_TEXTURE0);
@@ -75,7 +76,7 @@ void Hud::Digit(int d, float x, float y, float w, float h, float t, float b) {
         }
 }
 
-void Hud::Draw(int width, int height, int sanity) {
+void Hud::Draw(int width, int height, int sanity, GLuint photo) {
     // 화면 픽셀 좌표 그대로 쓰는 직각 투영 (왼쪽 아래가 (0, 0))
     projection_ = glm::ortho(0.0f, (float)width, 0.0f, (float)height, -1.0f, 1.0f);
     float s = height / 1080.0f;             // 해상도가 달라도 같은 크기로 보이게
@@ -95,6 +96,13 @@ void Hud::Draw(int width, int height, int sanity) {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     shader_.Use();
     glBindVertexArray(vao_);
+
+    // 사진 : 화면을 어둡게 덮고, 가운데에 화면 높이의 80% 크기 정사각형으로 띄운다 (사진 그림에 흰 테두리가 있다)
+    if (photo) {
+        Rect(0, 0, (float)width, (float)height, glm::vec3(0.0f), 0, 0.6f);
+        float size = height * 0.8f;
+        Rect((width - size) * 0.5f, (height - size) * 0.5f, size, size, glm::vec3(1.0f), photo);
+    }
 
     if (iconTex_) Rect(iconX, margin, iconSize, iconSize, glm::vec3(1.0f), iconTex_);
     for (size_t i = 0; i < text.size(); ++i)

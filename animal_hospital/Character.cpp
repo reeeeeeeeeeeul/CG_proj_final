@@ -50,6 +50,7 @@ void Character::Spawn() {
     int n;
     do n = rand() % CHARACTER_COUNT; while (n == current_ && CHARACTER_COUNT > 1);
     current_ = n;
+    mimic_ = rand() % 2 == 0;   // 절반 확률로 미믹
     std::cout << "[손님] character" << n + 1 << ".obj 입장\n";
 
     path_.assign(ENTER_PATH, ENTER_PATH + ENTER_COUNT);

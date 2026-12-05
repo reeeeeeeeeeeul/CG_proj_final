@@ -20,6 +20,10 @@ public:
     // 밖으로 나가게 한다. 이미 나가는 중이거나 아무도 없으면 false
     bool Leave();
 
+    bool IsWaiting() const { return state_ == State::Waiting; }   // 창 앞에서 기다리는 중
+    int Index() const { return current_; }                         // 0 ~ 4 (character1 ~ 5)
+    bool IsMimic() const { return mimic_; }                        // 이번 손님이 미믹인지
+
 private:
     enum class State { Entering, Waiting, Leaving, Gone };
 
@@ -28,6 +32,7 @@ private:
     std::vector<Model> models_;     // character1 ~ character5
     int current_ = -1;              // 지금 손님의 models_ index
     State state_ = State::Gone;
+    bool mimic_ = false;            // true = 미믹, false = 정상 환자
     std::vector<glm::vec3> path_;   // 지금 걸어가는 지점들 (높이가 다른 지점 사이는 점프)
     int next_ = 1;                  // 다음에 향할 path_ 의 index
     glm::vec3 position_{ 0 };
