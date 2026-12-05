@@ -18,6 +18,7 @@
 //    Platform.*      : 접수 창 앞 발판 (손님이 뛰어올라 선다)
 //    Sanity.*        : 정신력 (100 에서 5초마다 1씩 감소)
 //    Coffee.*        : 접수실 커피 (E 키로 마시면 정신력 +15, 잔 3개)
+//    Items.*         : 복도 선반 4개의 약품 아이템 (E 키로 집어 오른손에 든다)
 //    Hud.*           : 화면 오른쪽 아래 정신력 아이콘 + 숫자 (shader/hud.*)
 //    Screenshot.*    : 화면 저장 (P 키)
 //    Utils.*         : 경로/문자열 보조 함수
@@ -42,6 +43,7 @@
 #include "Sanity.h"
 #include "Hud.h"
 #include "Coffee.h"
+#include "Items.h"
 #include "Utils.h"
 
 #include <iostream>
@@ -68,6 +70,7 @@ bool hasCharacter = false;
 Shutter shutter;
 Sanity sanity;
 Coffee coffee;
+Items items;
 int winW = 1280, winH = 720;
 bool firstMouse = true;
 double lastX = 0, lastY = 0;
@@ -81,12 +84,14 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     switch (key) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
     case GLFW_KEY_E:
-        // 바라보는 대상에 따라 : 셔터 버튼 → 커피 → 문 순서로 확인
+        // 바라보는 대상에 따라 : 셔터 버튼 → 커피 → 선반 아이템 → 문 순서로 확인
         if (shutter.ButtonInReach(camera)) {
             std::cout << "[버튼] 눌림\n";
             if (hasCharacter && shutter.Close()) character.Leave();
         }
-        else if (!coffee.TryDrink(camera, sanity)) doors.Toggle(camera);
+        else if (coffee.TryDrink(camera, sanity)) {}
+        else if (items.TryPickUp(camera)) {}
+        else doors.Toggle(camera);
         break;
     case GLFW_KEY_F:      camera.ToggleFlyMode(); break;
     case GLFW_KEY_P:      screenshotRequested = true; break;
@@ -215,6 +220,7 @@ int main(int argc, char** argv) {
     platform.Create(world);
 
     coffee.Create(model);
+    if (!items.Create()) return -1;
     Hud hud;
     if (!hud.Create()) return -1;
 
@@ -265,6 +271,7 @@ int main(int argc, char** argv) {
         if (hasCharacter) character.Draw(shader);
         shutter.Draw(shader);
         platform.Draw(shader);
+        items.Draw(shader, camera);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);

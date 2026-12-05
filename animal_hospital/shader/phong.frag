@@ -23,6 +23,7 @@ uniform float alpha;
 uniform bool  useTexture;
 uniform sampler2D tex0;
 uniform bool  emissive;      // 스스로 빛나는 면 (LED 패널)
+uniform bool  cutout;        // 텍스처의 투명한 부분은 그리지 않는다 (아이템 그림)
 
 // ---------------------------------------------------------------------
 //  방별 벽 색
@@ -60,6 +61,9 @@ vec3 wallColor(vec2 p) {
 }
 
 void main() {
+    // 그림의 투명한 부분은 버린다 → 색·법선·물체 번호가 모두 안 써져서 아웃라인도 그림 모양을 따라 생긴다
+    if (cutout && texture(tex0, TexCoord).a < 0.5) discard;
+
     // 항상 보는 사람 쪽을 향하게 해서, 면이 뒤집힌 벽끼리도 같은 방향이 되게 한다
     vec3 facing = normalize(Normal);
     if (dot(facing, viewPos - FragPos) < 0.0) facing = -facing;
