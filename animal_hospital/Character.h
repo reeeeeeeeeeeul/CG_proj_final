@@ -23,6 +23,8 @@ public:
     void Draw(const Shader& shader);
     // 누운 환자 머리 위 모니터 : 필요한 약 그림, 치료가 끝나면 치료 완료 그림 (success.png)
     void DrawMonitors(const Shader& shader, const Items& items) const;
+    // 치료가 끝난 환자 주변에 뿅뿅 튀어나오는 십자 이펙트 (cure_effect.png, 항상 카메라를 바라본다)
+    void DrawEffects(const Shader& shader, const Camera& camera) const;
 
     // 누운 환자(또는 그 모니터)를 바라보고 있으면 E 를 이 환자에게 쓴다 (true).
     // 손에 든 아이템이 모니터의 약과 같으면 치료하고 아이템을 쓴다
@@ -63,6 +65,7 @@ private:
         bool mimic = false;
         int need = 0;                   // 치료에 필요한 아이템 (Items::Color)
         bool treated = false;           // 치료 완료
+        float effectTimer = 0.0f;       // 다음 이펙트가 나올 때까지 남은 시간
         float lie = 0.0f;               // 0 = 서 있음, 1 = 침대에 누움
         bool inBed = false;
     };
@@ -83,4 +86,14 @@ private:
     std::vector<Patient> patients_;     // 병실에 들어간 (들어가는 중인) 환자들
     GLuint screenVao_ = 0, screenVbo_ = 0;  // 모니터 화면용 가운데 원점 사각형
     GLuint doneTex_ = 0;                // 치료 완료 그림 (success.png)
+
+    // 치료 이펙트 하나 : 크기가 커졌다가 작아지며 사라진다
+    struct Effect {
+        glm::vec3 position{ 0 };
+        float size = 1.0f;              // 가장 클 때의 크기
+        float age = 0.0f;               // 나온 뒤 지난 시간
+        float life = 1.0f;              // 사라질 때까지의 시간
+    };
+    std::vector<Effect> effects_;
+    GLuint effectTex_ = 0;              // cure_effect.png
 };

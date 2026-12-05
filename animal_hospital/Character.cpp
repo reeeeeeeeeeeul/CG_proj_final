@@ -61,6 +61,22 @@ static const glm::vec3 SCREEN_COLOR(0.03f, 0.06f, 0.10f);   // 꺼진 듯 어두
 static const GLuint SCREEN_ID = 3000;                       // 아웃라인용 물체 번호 (+ 병실 번호)
 static const GLuint SCREEN_CONTENT_ID = 3100;
 
+// 치료 이펙트 : 몇 초마다 하나씩, 누운 몸 주변 어디에, 얼마나 크게, 얼마 동안
+static const float EFFECT_INTERVAL = 0.22f;
+static const float EFFECT_SPREAD = 3.5f;          // 몸 가운데에서 xz 로 벗어나는 최대 거리
+static const float EFFECT_SIZE_MIN = 0.6f, EFFECT_SIZE_MAX = 1.8f;
+static const float EFFECT_LIFE_MIN = 0.8f, EFFECT_LIFE_MAX = 1.4f;
+static const float EFFECT_RISE = 1.2f;            // 초당 떠오르는 높이
+static const GLuint EFFECT_ID = 3200;             // 아웃라인용 물체 번호
+
+static float RandomRange(float a, float b) { return a + (b - a) * (rand() / (float)RAND_MAX); }
+
+// 누운 몸 가운데 : 발(침대 위 지점)에서 머리 쪽(누울 때 바라보는 방향의 반대)으로 조금
+static glm::vec3 BodyCenter(const Ward& w) {
+    float a = glm::radians(w.lieAngle);
+    return w.bed - glm::vec3(sin(a), 0.0f, cos(a)) * 2.5f;
+}
+
 // 누운 환자를 치료할 수 있는 거리와 조준
 static const float TREAT_REACH = 12.0f;
 static const float TREAT_AIM = 0.85f;
@@ -114,6 +130,11 @@ bool Character::Create() {
     std::string done = FindAsset("resorce/success.png");
     if (!done.empty()) doneTex_ = LoadTexture(done);
     if (!doneTex_) std::cerr << "[모니터] resorce/success.png 를 불러올 수 없음\n";
+
+    // 치료 이펙트 그림 (resorce/cure_effect.png)
+    std::string effect = FindAsset("resorce/cure_effect.png");
+    if (!effect.empty()) effectTex_ = LoadTexture(effect);
+    if (!effectTex_) std::cerr << "[이펙트] resorce/cure_effect.png 를 불러올 수 없음\n";
 
     Spawn();
     return true;
@@ -256,6 +277,28 @@ bool Character::Walk(Walker& w, float dt, bool turn) {
 }
 
 bool Character::Update(float dt, DoorSystem& doors) {
+    // 치료 이펙트 : 나이를 먹이고 다 된 것은 지운다. 치료된 환자 주변에는 새로 하나씩 튀어나온다
+    for (auto& e : effects_) {
+        e.age += dt;
+        e.position.y += EFFECT_RISE * dt;
+    }
+    for (size_t i = 0; i < effects_.size();) {
+        if (effects_[i].age >= effects_[i].life) { effects_[i] = effects_.back(); effects_.pop_back(); }
+        else ++i;
+    }
+    for (auto& p : patients_) {
+        if (!p.treated) continue;
+        p.effectTimer -= dt;
+        if (p.effectTimer > 0.0f) continue;
+        p.effectTimer = EFFECT_INTERVAL * RandomRange(0.6f, 1.4f);
+        Effect e;
+        float angle = RandomRange(0.0f, 6.2832f), dist = RandomRange(1.0f, EFFECT_SPREAD);
+        e.position = BodyCenter(WARDS[p.ward]) + glm::vec3(cos(angle) * dist, RandomRange(0.5f, 3.0f), sin(angle) * dist);
+        e.size = RandomRange(EFFECT_SIZE_MIN, EFFECT_SIZE_MAX);
+        e.life = RandomRange(EFFECT_LIFE_MIN, EFFECT_LIFE_MAX);
+        effects_.push_back(e);
+    }
+
     // 병실로 가는 환자들
     for (auto& p : patients_) {
         if (p.inBed) continue;
@@ -320,9 +363,8 @@ bool Character::TryTreat(const Camera& camera, Items& items) {
     for (auto& p : patients_) {
         if (!p.inBed || p.treated) continue;
         const Ward& w = WARDS[p.ward];
-        // 누운 몸 가운데 (발에서 머리 쪽으로 조금) 또는 머리 위 모니터를 바라보고 있는지
-        float a = glm::radians(w.lieAngle);
-        glm::vec3 body = w.bed - glm::vec3(sin(a), 0.0f, cos(a)) * 2.5f;
+        // 누운 몸 가운데 또는 머리 위 모니터를 바라보고 있는지
+        glm::vec3 body = BodyCenter(w);
         bool looking = false;
         for (const glm::vec3& target : { body, w.screen }) {
             glm::vec3 to = target - camera.position;
@@ -340,6 +382,42 @@ bool Character::TryTreat(const Camera& camera, Items& items) {
         return true;
     }
     return false;
+}
+
+void Character::DrawEffects(const Shader& shader, const Camera& camera) const {
+    if (effects_.empty() || !effectTex_) return;
+    shader.SetInt("emissive", 1);           // 조명 없이 그림 색 그대로 (반짝이는 느낌)
+    shader.SetInt("paintWalls", 0);
+    shader.SetInt("useTexture", 1);
+    shader.SetInt("cutout", 1);             // 투명한 부분은 버린다
+    shader.SetFloat("alpha", 1.0f);
+    shader.SetVec3("Kd", glm::vec3(1.0f));
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, effectTex_);
+    glBindVertexArray(screenVao_);
+    glVertexAttribI4ui(3, EFFECT_ID, 0, 0, 0);
+
+    for (const auto& e : effects_) {
+        // 뿅 : 빠르게 1.25배까지 커졌다가 1로 돌아오고, 끝날 무렵 작아지며 사라진다
+        float t = e.age / e.life;
+        float pop = t < 0.15f ? 1.25f * t / 0.15f
+                  : t < 0.3f ? glm::mix(1.25f, 1.0f, (t - 0.15f) / 0.15f) : 1.0f;
+        float scale = e.size * pop * (1.0f - glm::smoothstep(0.7f, 1.0f, t));
+
+        // T * R * S : y축으로 돌려 앞면(+z)이 카메라를 보게 한다 (빌보드)
+        glm::vec3 to = camera.position - e.position;
+        glm::mat4 m = glm::translate(glm::mat4(1.0f), e.position);
+        m = glm::rotate(m, atan2(to.x, to.z), glm::vec3(0, 1, 0));
+        m = glm::scale(m, glm::vec3(scale));
+        shader.SetMat4("model", m);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+    }
+
+    glBindVertexArray(0);
+    glVertexAttribI4ui(3, 0, 0, 0, 0);
+    shader.SetInt("cutout", 0);
+    shader.SetInt("useTexture", 0);
+    shader.SetInt("emissive", 0);
 }
 
 void Character::DrawMonitors(const Shader& shader, const Items& items) const {

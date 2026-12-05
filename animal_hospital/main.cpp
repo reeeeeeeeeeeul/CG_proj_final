@@ -295,6 +295,7 @@ int main(int argc, char** argv) {
         platform.Draw(shader);
         items.Draw(shader, camera);
         if (hasCharacter) character.DrawMonitors(shader, items);
+        if (hasCharacter) character.DrawEffects(shader, camera);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
