@@ -21,6 +21,7 @@
 //    Items.*         : 복도 선반 4개의 약품 아이템 (E 키로 집어 오른손에 든다)
 //    Photo.*         : 접수대 카메라(사진)와 파일 철(신분증)로 손님 확인 (정상 / 미믹 판별)
 //    Hud.*           : 정신력(왼쪽 아래 뇌 + %), E 표시, Day 메모지(위쪽 가운데), 페이드 (shader/hud.*, resorce/ui.png)
+//    EntranceDoor.*  : 정문 유리 양문 (손님이 오가면 열린다) + 밤의 바깥 바닥
 //    Paperwork.*     : 입원 서류 (컴퓨터 로딩바 → 프린터 출력 → 들고 가야 병실로 보낼 수 있다)
 //    Monitor.*       : 사무실 컴퓨터 화면에 남은 환자 수 (도트 글자)
 //    Day.*           : 하루 시작 / 끝 (환자 4명을 모두 치료하면 페이드 아웃 → 다음 날, Day 1 ~ 3)
@@ -49,6 +50,7 @@
 #include "Day.h"
 #include "Monitor.h"
 #include "Paperwork.h"
+#include "EntranceDoor.h"
 #include "Coffee.h"
 #include "Items.h"
 #include "Photo.h"
@@ -79,6 +81,8 @@ Shutter shutter;
 Sanity sanity;
 const int MIMIC_PENALTY = 50;          // 미믹을 들이려 했을 때 정신력 감소
 const int WRONG_REJECT_PENALTY = 50;   // 정상 손님을 내쫓았을 때 정신력 감소
+const float ENTRANCE_OPEN_DIST = 8.0f;  // 손님이 정문에서 이 거리 안이면 유리문을 연다
+const glm::vec3 NIGHT_SKY(0.015f, 0.02f, 0.045f);   // 건물 밖 (밤하늘)
 Coffee coffee;
 Items items;
 Photo photo;
@@ -301,6 +305,8 @@ int main(int argc, char** argv) {
     shutter.Create();
     Platform platform;
     platform.Create(world);
+    EntranceDoor entrance;
+    entrance.Create(world, camera.floorY);
 
     coffee.Create(model);
     if (!items.Create()) return -1;
@@ -345,12 +351,13 @@ int main(int argc, char** argv) {
             paperwork.Reset();
         }
         paperwork.Update(dt);
+        entrance.Update(dt, hasCharacter && character.GuestNear(EntranceDoor::Center(), ENTRANCE_OPEN_DIST));
         bool idReady = hasCharacter && character.IdSubmitted();
         photo.SetIdReady(idReady);
         shutter.Update(dt);
         if (!day.Busy()) sanity.Update(dt);
 
-        outline.Begin(winW, winH, glm::vec3(0.55f, 0.70f, 0.85f));
+        outline.Begin(winW, winH, NIGHT_SKY);     // 정문 밖은 밤
 
         shader.Use();
         shader.SetMat4("view", camera.ViewMatrix());
@@ -366,6 +373,7 @@ int main(int argc, char** argv) {
         if (hasCharacter) character.Draw(shader);
         shutter.Draw(shader);
         platform.Draw(shader);
+        entrance.DrawOpaque(shader);
         items.Draw(shader, camera);
         if (hasCharacter) character.DrawMonitors(shader, items);
         if (hasCharacter) character.DrawEffects(shader, camera);
@@ -382,6 +390,7 @@ int main(int argc, char** argv) {
         glDepthMask(GL_FALSE);
         for (int i = 1; i <= 2; ++i) glColorMaski(i, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);   // 유리 너머 물체의 아웃라인을 유지
         model.Draw(shader, true);
+        entrance.DrawGlass(shader);
         for (int i = 1; i <= 2; ++i) glColorMaski(i, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);

@@ -52,6 +52,8 @@ public:
     bool Admit();
 
     bool IsWaiting() const { return state_ == State::Waiting; }   // 창 앞에서 기다리는 중
+    // 들어오거나 나가는 손님이 point 에서 dist 안에 있는지 (정문 유리문을 연다)
+    bool GuestNear(const glm::vec3& point, float dist) const;
     bool IdSubmitted() const;                                      // 창 앞에서 신분증을 냈는지 (도착하고 잠시 뒤)
     // 신분증을 내는 동작 진행도 : 0 = 막 창 앞에 섬, 1 = 신분증이 접수대에 놓임. 창 앞에 없으면 -1
     float SubmitProgress() const;

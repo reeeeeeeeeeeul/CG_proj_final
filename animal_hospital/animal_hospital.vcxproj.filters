@@ -79,6 +79,9 @@
     <ClCompile Include="Paperwork.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
+    <ClCompile Include="EntranceDoor.cpp">
+      <Filter>소스 파일</Filter>
+    </ClCompile>
     <ClCompile Include="Character.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
@@ -151,6 +154,9 @@
       <Filter>헤더 파일</Filter>
     </ClInclude>
     <ClInclude Include="Paperwork.h">
+      <Filter>헤더 파일</Filter>
+    </ClInclude>
+    <ClInclude Include="EntranceDoor.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
     <ClInclude Include="Character.h">

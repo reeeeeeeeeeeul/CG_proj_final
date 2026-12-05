@@ -21,14 +21,14 @@ static const GLuint OUTLINE_ID = 1000;           // 아웃라인용 물체 번�
 
 // 정문(뒤쪽 벽 가운데) → 의자 사이 통로 → 발판 앞 → (점프) 아랫단 → (점프) 윗단
 static const glm::vec3 ENTER_PATH[] = {
-    { 0.0f, 0.0f, -19.0f },
+    { 0.0f, 0.0f, -6.0f },         // 정문 밖 어두운 곳에서 걸어 들어온다 (유리문은 EntranceDoor 가 연다)
     { 0.0f, 0.0f, -46.0f },
     { Platform::X2 + 2.4f, 0.0f, -57.0f },
     { Platform::X1 + 1.8f, Platform::STEP_HEIGHT, -57.0f },
     { Platform::X0 + 1.9f, Platform::HEIGHT, -57.0f },
 };
 static const int ENTER_COUNT = sizeof(ENTER_PATH) / sizeof(ENTER_PATH[0]);
-static const glm::vec3 EXIT_POINT(0.0f, 0.0f, -15.0f);     // 정문 바깥 (여기에 닿으면 사라진다)
+static const glm::vec3 EXIT_POINT(0.0f, 0.0f, -4.0f);      // 정문 바깥 어두운 곳 (여기에 닿으면 사라진다)
 
 // 병실 : 문 가운데 (Cube.014 / 025 / 026 / 027), 침대 발치 옆 자리,
 //        누웠을 때 발 위치 (매트리스 윗면 3.5 + 몸 두께의 절반), 누울 때 바라보는 방향 (머리가 베개 쪽으로 가게)
@@ -185,6 +185,11 @@ bool Character::Leave() {
 
 float Character::SubmitProgress() const {
     return state_ == State::Waiting ? glm::min(waitTime_ / ID_SUBMIT_DELAY, 1.0f) : -1.0f;
+}
+
+bool Character::GuestNear(const glm::vec3& point, float dist) const {
+    if (state_ != State::Entering && state_ != State::Leaving) return false;
+    return glm::length(glm::vec2(guest_.position.x - point.x, guest_.position.z - point.z)) < dist;
 }
 
 bool Character::IdSubmitted() const { return state_ == State::Waiting && waitTime_ >= ID_SUBMIT_DELAY; }

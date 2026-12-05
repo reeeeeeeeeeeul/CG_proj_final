@@ -7,8 +7,8 @@
 
 class Camera {
 public:
-    glm::vec3 position{ 0.0f, 11.0f, -24.0f };
-    float yaw = -90.0f;     // -90 = -z 방향을 바라봄
+    glm::vec3 position{ -24.0f, 11.0f, -57.0f };   // 시작 위치 : 사무실(접수실) 가운데 (높이는 main 에서 바닥 + 눈높이로 맞춘다)
+    float yaw = 0.0f;       // 0 = +x 방향 (접수 창 쪽), -90 = -z 방향
     float pitch = 0.0f;
     float fov = 60.0f;
     float nearPlane = 0.1f, farPlane = 500.0f;
