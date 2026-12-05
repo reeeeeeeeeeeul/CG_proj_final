@@ -72,7 +72,7 @@ bool hasCharacter = false;
 Shutter shutter;
 Sanity sanity;
 const int MIMIC_PENALTY = 50;          // 미믹을 들이려 했을 때 정신력 감소
-const int WRONG_REJECT_PENALTY = 20;   // 정상 손님을 내쫓았을 때 정신력 감소
+const int WRONG_REJECT_PENALTY = 50;   // 정상 손님을 내쫓았을 때 정신력 감소
 Coffee coffee;
 Items items;
 Photo photo;

@@ -38,11 +38,12 @@ struct Ward {
     float lieAngle;
 };
 static const float BED_Y = 3.5f + 0.83f * SCALE;
+// 환자는 이 순서대로 빈 병실을 채운다 : 오른쪽 위 → 오른쪽 아래 → 왼쪽 위 → 왼쪽 아래
 static const Ward WARDS[] = {
-    { { -54.18f, 0.0f, -68.4f },  { -53.5f, 0.0f, -60.5f },  { -47.4f, BED_Y, -60.5f },  -90.0f },  // 왼쪽 위 (bed.002)
-    { { -54.18f, 0.0f, -84.65f }, { -53.5f, 0.0f, -92.85f }, { -47.4f, BED_Y, -92.85f }, -90.0f },  // 왼쪽 아래 (bed.001)
     { { 40.05f, 0.0f, -68.4f },   { 40.5f, 0.0f, -60.5f },   { 33.5f, BED_Y, -60.5f },    90.0f },  // 오른쪽 위 (bed.003)
     { { 40.05f, 0.0f, -84.65f },  { 40.5f, 0.0f, -92.85f },  { 33.5f, BED_Y, -92.85f },   90.0f },  // 오른쪽 아래 (bed.004)
+    { { -54.18f, 0.0f, -68.4f },  { -53.5f, 0.0f, -60.5f },  { -47.4f, BED_Y, -60.5f },  -90.0f },  // 왼쪽 위 (bed.002)
+    { { -54.18f, 0.0f, -84.65f }, { -53.5f, 0.0f, -92.85f }, { -47.4f, BED_Y, -92.85f }, -90.0f },  // 왼쪽 아래 (bed.001)
 };
 static const int WARD_COUNT = sizeof(WARDS) / sizeof(WARDS[0]);
 static const float CORRIDOR_Z = -76.5f;        // 병실들 사이 복도 가운데
@@ -138,7 +139,7 @@ bool Character::Admit() {
         return true;
     }
 
-    // 비어 있는 병실 중 하나를 무작위로 고른다
+    // 비어 있는 병실 중 순서가 가장 앞인 곳 (WARDS 순서)
     std::vector<int> free;
     for (int w = 0; w < WARD_COUNT; ++w) {
         bool used = false;
@@ -151,7 +152,7 @@ bool Character::Admit() {
     }
 
     Patient p;
-    p.ward = free[rand() % free.size()];
+    p.ward = free[0];
     p.mimic = mimic_;
     p.body = guest_;
     const Ward& w = WARDS[p.ward];
@@ -171,9 +172,16 @@ bool Character::Admit() {
     patients_.push_back(p);
     std::cout << "[손님] 병실 " << p.ward + 1 << " 로 이동\n";
 
-    Spawn();                    // 바로 다음 손님이 들어온다
+    // 바로 다음 손님이 들어온다. 병실이 모두 찼으면 더 이상 손님이 오지 않는다
+    if (WardsFull()) {
+        state_ = State::Gone;
+        std::cout << "[손님] 병실이 모두 찼습니다. 더 이상 손님이 오지 않습니다\n";
+    }
+    else Spawn();
     return true;
 }
+
+bool Character::WardsFull() const { return (int)patients_.size() >= WARD_COUNT; }
 
 bool Character::Walk(Walker& w, float dt, bool turn) {
     if (w.next >= (int)w.path.size()) return true;
@@ -236,7 +244,7 @@ bool Character::Update(float dt, DoorSystem& doors) {
     // 창으로 오는 / 나가는 손님
     if (state_ == State::Gone) {
         goneTime_ += dt;
-        if (goneTime_ < NEXT_DELAY) return false;
+        if (goneTime_ < NEXT_DELAY || WardsFull()) return false;
         Spawn();
         return true;
     }

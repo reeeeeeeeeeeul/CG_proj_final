@@ -26,7 +26,7 @@ public:
 
     // 플레이어가 접수실 안에서 창 앞 손님을 바라보고 있고 손이 닿는 거리인지
     bool InReach(const Camera& camera) const;
-    // 창 앞 손님을 빈 병실로 들여보내고 바로 다음 손님을 부른다. 기다리는 손님이 없거나 병실이 꽉 찼으면 false
+    // 창 앞 손님을 빈 병실로 들여보내고 바로 다음 손님을 부른다 (병실이 모두 차면 더 부르지 않는다). 기다리는 손님이 없거나 병실이 꽉 찼으면 false
     // 미믹이면 병실로 가지 않고 그 자리에서 사라진다 (정신력 감소는 부르는 쪽에서)
     bool Admit();
 
@@ -58,6 +58,7 @@ private:
         bool inBed = false;
     };
 
+    bool WardsFull() const;             // 병실 4개가 모두 찼는지
     void Spawn();                       // 무작위 손님을 정문에 세운다
     // 한 프레임 걷는다. turn 이면 가는 방향으로 몸을 돌린다. 마지막 지점에 닿으면 true
     static bool Walk(Walker& w, float dt, bool turn);
