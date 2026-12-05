@@ -31,7 +31,10 @@ private:
         glm::vec3 center{ 0 };      // 닫혔을 때의 중심
         float angle = 0.0f;         // 현재 각도 (도)
         float target = 0.0f;        // 목표 각도 (0 = 닫힘)
+        float outward = 0.0f;       // 병실 문 : 복도 쪽으로 열리는 각도 (0 = 접수실 문, 사람 반대쪽으로 열린다)
     };
     static glm::mat4 Transform(const Door& d);
+    // fromZ 쪽에서 열 때의 목표 각도 (병실 문은 항상 복도 쪽)
+    static float OpenAngle(const Door& d, float fromZ);
     std::vector<Door> doors_;
 };

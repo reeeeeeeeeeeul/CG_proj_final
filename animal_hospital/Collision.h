@@ -11,6 +11,7 @@
 struct CollisionBox {
     glm::vec3 min, max;
     glm::mat4 worldToLocal;
+    bool enabled = true;        // false 면 검사하지 않는다 (열린 문)
 };
 
 class CollisionWorld {

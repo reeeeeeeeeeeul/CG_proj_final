@@ -48,6 +48,7 @@ void CollisionWorld::Build(const std::vector<Triangle>& tris, const glm::vec3& b
 
 bool CollisionWorld::SphereHits(const glm::vec3& c, float r) const {
     for (const auto& b : boxes) {
+        if (!b.enabled) continue;
         glm::vec3 p = glm::vec3(b.worldToLocal * glm::vec4(c, 1.0f));
         glm::vec3 d = glm::clamp(p, b.min, b.max) - p;
         if (glm::dot(d, d) < r * r) return true;

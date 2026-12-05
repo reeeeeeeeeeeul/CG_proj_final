@@ -5,6 +5,7 @@
 static const float OPEN_ANGLE = 85.0f;     // 열리는 각도
 static const float OPEN_SPEED = 130.0f;    // 초당 회전 각도
 static const float REACH = 10.0f;          // 문을 열 수 있는 거리 (약 1.5m)
+static const float CORRIDOR_Z = -76.5f;    // 병실 사이 복도 가운데 (병실 문은 이쪽으로 열린다)
 
 // 블렌더에서 문 이름을 바꾸거나 새 문을 추가하면 여기도 고쳐야 한다
 const std::vector<std::string>& DoorSystem::ObjectNames() {
@@ -29,6 +30,8 @@ void DoorSystem::Create(const Model& model, CollisionWorld& world) {
         d.part = i;
         d.center = (p.boundsMin + p.boundsMax) * 0.5f;
         d.hinge = glm::vec3(p.boundsMin.x, 0.0f, d.center.z);   // 손잡이가 +x 쪽이므로 경첩은 -x 쪽
+        // 병실 문은 병실 밖(복도 쪽)으로만 열린다. +각도 = 문짝이 -z 쪽으로 돈다
+        if (name != "Cube.024") d.outward = d.center.z > CORRIDOR_Z ? OPEN_ANGLE : -OPEN_ANGLE;
         d.box = (int)world.boxes.size();
         world.boxes.push_back({ p.boundsMin, p.boundsMax, glm::mat4(1.0f) });
         doors_.push_back(d);
@@ -39,6 +42,11 @@ glm::mat4 DoorSystem::Transform(const Door& d) {
     glm::mat4 m = glm::translate(glm::mat4(1.0f), d.hinge);
     m = glm::rotate(m, glm::radians(d.angle), glm::vec3(0, 1, 0));
     return glm::translate(m, -d.hinge);
+}
+
+float DoorSystem::OpenAngle(const Door& d, float fromZ) {
+    if (d.outward != 0.0f) return d.outward;
+    return fromZ > d.center.z ? OPEN_ANGLE : -OPEN_ANGLE;     // 사람 반대쪽으로 열기
 }
 
 void DoorSystem::Toggle(const Camera& camera) {
@@ -55,8 +63,7 @@ void DoorSystem::Toggle(const Camera& camera) {
     if (!best) return;
 
     if (best->target != 0.0f) best->target = 0.0f;                       // 닫기
-    else best->target = camera.position.z > best->center.z ? OPEN_ANGLE  // 사람 반대쪽으로 열기
-                                                           : -OPEN_ANGLE;
+    else best->target = OpenAngle(*best, camera.position.z);
 }
 
 // pos 에서 이 거리 안에 있는 문을 그 위치의 문으로 본다
@@ -65,7 +72,7 @@ static const float NEAR_DIST = 3.0f;
 void DoorSystem::OpenAt(const glm::vec3& pos, const glm::vec3& from) {
     for (auto& d : doors_) {
         if (glm::length(glm::vec2(d.center.x - pos.x, d.center.z - pos.z)) > NEAR_DIST) continue;
-        if (d.target == 0.0f) d.target = from.z > d.center.z ? OPEN_ANGLE : -OPEN_ANGLE;   // 오는 쪽의 반대쪽으로
+        if (d.target == 0.0f) d.target = OpenAngle(d, from.z);
         return;
     }
 }
@@ -87,11 +94,13 @@ void DoorSystem::Update(float dt, Model& model, CollisionWorld& world, const Cam
         float step = OPEN_SPEED * dt;
         d.angle += glm::clamp(d.target - d.angle, -step, step);
         box.worldToLocal = glm::inverse(Transform(d));
+        box.enabled = d.angle == 0.0f;      // 완전히 닫혔을 때만 충돌한다
 
-        // 문이 사람에게 닿으면 비킬 때까지 멈춘다
+        // 사람이 문간에 서 있으면 다 닫히지 않고 비킬 때까지 기다린다 (사람이 문 안에 갇히지 않게)
         if (!camera.flyMode && !touching && camera.BodyCollides(camera.position, world)) {
             d.angle = oldAngle;
             box.worldToLocal = oldInverse;
+            box.enabled = d.angle == 0.0f;
         }
         model.parts[d.part].transform = Transform(d);
     }
