@@ -71,6 +71,8 @@ Character character;
 bool hasCharacter = false;
 Shutter shutter;
 Sanity sanity;
+const int MIMIC_PENALTY = 50;          // 미믹을 들이려 했을 때 정신력 감소
+const int WRONG_REJECT_PENALTY = 20;   // 정상 손님을 내쫓았을 때 정신력 감소
 Coffee coffee;
 Items items;
 Photo photo;
@@ -92,10 +94,20 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
         if (photo.IsShowing()) photo.Close();
         else if (photo.CameraInReach(camera)) photo.Take(character);
         else if (photo.FileInReach(camera)) photo.ShowId(character);
-        else if (hasCharacter && character.InReach(camera)) character.Admit();
+        else if (hasCharacter && character.InReach(camera)) {
+            // Admit 하면 다음 손님으로 바뀌므로 미믹인지 먼저 확인해 둔다
+            bool mimic = character.IsMimic();
+            if (character.Admit() && mimic) sanity.Damage(MIMIC_PENALTY);
+        }
         else if (shutter.ButtonInReach(camera)) {
             std::cout << "[버튼] 눌림\n";
-            if (hasCharacter && shutter.Close()) character.Leave();
+            if (hasCharacter && shutter.Close()) {
+                bool normal = !character.IsMimic();
+                if (character.Leave() && normal) {
+                    std::cout << "[손님] 정상 손님을 내쫓았다\n";
+                    sanity.Damage(WRONG_REJECT_PENALTY);
+                }
+            }
         }
         else if (coffee.TryDrink(camera, sanity)) {}
         else if (items.TryPickUp(camera)) {}

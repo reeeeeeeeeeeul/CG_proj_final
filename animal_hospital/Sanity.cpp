@@ -5,6 +5,10 @@ void Sanity::Recover(int amount) {
     value_ = std::min(value_ + amount, MAX);
 }
 
+void Sanity::Damage(int amount) {
+    value_ = std::max(value_ - amount, 0);
+}
+
 void Sanity::Update(float dt) {
     if (value_ <= 0) return;
     timer_ += dt;

@@ -131,6 +131,13 @@ bool Character::InReach(const Camera& camera) const {
 bool Character::Admit() {
     if (state_ != State::Waiting) return false;
 
+    // 미믹을 들이려 하면 그 자리에서 사라지고 바로 다음 손님이 들어온다
+    if (mimic_) {
+        std::cout << "[손님] 미믹이었다! 그 자리에서 사라졌다\n";
+        Spawn();
+        return true;
+    }
+
     // 비어 있는 병실 중 하나를 무작위로 고른다
     std::vector<int> free;
     for (int w = 0; w < WARD_COUNT; ++w) {

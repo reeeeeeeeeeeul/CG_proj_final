@@ -27,6 +27,7 @@ public:
     // 플레이어가 접수실 안에서 창 앞 손님을 바라보고 있고 손이 닿는 거리인지
     bool InReach(const Camera& camera) const;
     // 창 앞 손님을 빈 병실로 들여보내고 바로 다음 손님을 부른다. 기다리는 손님이 없거나 병실이 꽉 찼으면 false
+    // 미믹이면 병실로 가지 않고 그 자리에서 사라진다 (정신력 감소는 부르는 쪽에서)
     bool Admit();
 
     bool IsWaiting() const { return state_ == State::Waiting; }   // 창 앞에서 기다리는 중

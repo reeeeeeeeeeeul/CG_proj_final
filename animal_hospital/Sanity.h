@@ -10,6 +10,7 @@ public:
 
     void Update(float dt);
     void Recover(int amount);       // 회복 (최대 MAX)
+    void Damage(int amount);        // 감소 (최소 0)
     int Value() const { return value_; }
 
 private:
