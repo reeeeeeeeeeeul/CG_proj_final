@@ -61,6 +61,23 @@ static const glm::vec3 SCREEN_COLOR(0.03f, 0.06f, 0.10f);   // 꺼진 듯 어두
 static const GLuint SCREEN_ID = 3000;                       // 아웃라인용 물체 번호 (+ 병실 번호)
 static const GLuint SCREEN_CONTENT_ID = 3100;
 
+// 침대 옆 컴퓨터 화면 (computer.002 / 004 / 003 / 001 의 monitor 면, WARDS 순서) :
+// 앞에서 볼 때 왼쪽 아래 모서리, 가로 방향 (세로는 위로 1.254, 앞쪽은 가로를 y축으로 돌린 방향)
+struct WardComputer { glm::vec3 origin, x, n; };
+static const WardComputer COMPUTERS[] = {
+    { { 28.586f, 4.401f, -53.739f },  { -1.938f, 0, 0 }, { 0, 0, -1 } },   // 오른쪽 위 (computer.002)
+    { { 26.648f, 4.401f, -99.606f },  {  1.938f, 0, 0 }, { 0, 0,  1 } },   // 오른쪽 아래 (computer.004)
+    { { -40.892f, 4.401f, -53.739f }, { -1.937f, 0, 0 }, { 0, 0, -1 } },   // 왼쪽 위 (computer.003)
+    { { -42.829f, 4.401f, -99.606f }, {  1.937f, 0, 0 }, { 0, 0,  1 } },   // 왼쪽 아래 (computer.001)
+};
+static const float COMPUTER_H = 1.254f;
+static const float DIAGNOSE_TIME = 2.5f;      // 진단 로딩바가 다 차는 시간
+static const float COMPUTER_REACH = 9.0f, COMPUTER_AIM = 0.85f;
+static glm::vec3 ComputerCenter(int ward) {
+    const WardComputer& c = COMPUTERS[ward];
+    return c.origin + c.x * 0.5f + glm::vec3(0.0f, COMPUTER_H * 0.5f, 0.0f);
+}
+
 // 치료 이펙트 : 몇 초마다 하나씩, 누운 몸 주변 어디에, 얼마나 크게, 얼마 동안
 static const float EFFECT_INTERVAL = 0.22f;
 static const float EFFECT_SPREAD = 3.5f;          // 몸 가운데에서 xz 로 벗어나는 최대 거리
@@ -131,6 +148,9 @@ bool Character::Create() {
     std::string done = FindAsset("resorce/success.png");
     if (!done.empty()) doneTex_ = LoadTexture(done);
     if (!doneTex_) std::cerr << "[모니터] resorce/success.png 를 불러올 수 없음\n";
+    MakeDotText(waitText_, L"진단 대기", 96, 24, 12, 6);
+    MakeDotText(diagnosingText_, L"진단 중...", 96, 24, 12, 6);
+    MakeDotText(diagnosedText_, L"진단 완료", 96, 24, 12, 6);
 
     // 치료 이펙트 그림 (resorce/cure_effect.png)
     std::string effect = FindAsset("resorce/cure_effect.png");
@@ -215,7 +235,15 @@ void Character::AddPrompts(const Camera& camera, bool hasDocument, std::vector<P
     for (const auto& p : patients_) {
         if (!p.inBed || p.treated) continue;
         glm::vec3 body = BodyCenter(WARDS[p.ward]);
-        if (glm::length(body - eye) < TREAT_REACH) out.push_back({ body, L"치료하기" });
+        glm::vec3 computer = ComputerCenter(p.ward);
+        if (!p.examined) {
+            if (glm::length(body - eye) < TREAT_REACH) out.push_back({ body, L"검사하기" });
+        }
+        else if (p.diagnose < 0.0f) {
+            if (glm::length(computer - eye) < COMPUTER_REACH) out.push_back({ computer, L"진단하기" });
+        }
+        else if (p.diagnose >= DIAGNOSE_TIME && glm::length(body - eye) < TREAT_REACH)
+            out.push_back({ body, L"치료하기" });
     }
 }
 
@@ -310,6 +338,12 @@ bool Character::Walk(Walker& w, float dt, bool turn) {
 }
 
 bool Character::Update(float dt, DoorSystem& doors) {
+    // 진단 중인 컴퓨터의 로딩바를 채운다
+    for (auto& p : patients_)
+        if (p.diagnose >= 0.0f && p.diagnose < DIAGNOSE_TIME) {
+            p.diagnose += dt;
+            if (p.diagnose >= DIAGNOSE_TIME) std::cout << "[진단] 병실 " << p.ward + 1 << " 진단 완료\n";
+        }
     // 치료 이펙트 : 나이를 먹이고 다 된 것은 지운다. 치료된 환자 주변에는 새로 하나씩 튀어나온다
     for (auto& e : effects_) {
         e.age += dt;
@@ -401,6 +435,15 @@ bool Character::TryTreat(const Camera& camera, Items& items) {
     int aimed = AimedPatient(camera);
     if (aimed < 0) return false;
     Patient& p = patients_[aimed];
+    if (!p.examined) {
+        p.examined = true;
+        std::cout << "[검사] 병실 " << p.ward + 1 << " 환자 검사 완료 : 침대 옆 컴퓨터에서 진단하세요\n";
+        return true;
+    }
+    if (p.diagnose < DIAGNOSE_TIME) {
+        std::cout << "[치료] 병실 " << p.ward + 1 << " 환자는 아직 진단이 끝나지 않았습니다\n";
+        return true;
+    }
     if (items.HeldColor() == p.need) {
         p.treated = true;
         items.DropHeld();
@@ -415,7 +458,7 @@ int Character::AimedPatient(const Camera& camera) const {
         const Patient& p = patients_[i];
         if (!p.inBed || p.treated) continue;
         const Ward& w = WARDS[p.ward];
-        // 누운 몸 가운데 또는 머리 위 모니터를 바라보고 있는지
+        // 누운 몸 가운데 또는 머리 위 모니터를 바라보고 있는지 (컴퓨터를 바라보면 진단이 먼저)
         for (const glm::vec3& target : { BodyCenter(w), w.screen }) {
             glm::vec3 to = target - camera.position;
             float dist = glm::length(to);
@@ -423,6 +466,59 @@ int Character::AimedPatient(const Camera& camera) const {
         }
     }
     return -1;
+}
+
+bool Character::TryDiagnose(const Camera& camera) {
+    for (auto& p : patients_) {
+        if (!p.inBed || !p.examined || p.diagnose >= 0.0f) continue;
+        glm::vec3 to = ComputerCenter(p.ward) - camera.position;
+        float dist = glm::length(to);
+        if (dist < COMPUTER_REACH && glm::dot(to / dist, camera.Front()) > COMPUTER_AIM) {
+            p.diagnose = 0.0f;
+            std::cout << "[진단] 병실 " << p.ward + 1 << " 진단 시작\n";
+            return true;
+        }
+    }
+    return false;
+}
+
+void Character::DrawComputers(const Shader& shader) const {
+    shader.SetInt("emissive", 1);
+    shader.SetInt("paintWalls", 0);
+    shader.SetInt("cutout", 0);
+    shader.SetFloat("alpha", 1.0f);
+    glActiveTexture(GL_TEXTURE0);
+    glBindVertexArray(screenVao_);
+    for (const auto& p : patients_) {
+        if (!p.inBed || !p.examined || p.treated) continue;
+        const WardComputer& c = COMPUTERS[p.ward];
+        glm::mat4 screen(1.0f);         // 0~1 화면 좌표 → 월드 (열 : 가로, 세로, 앞쪽, 왼쪽 아래)
+        screen[0] = glm::vec4(c.x, 0.0f);
+        screen[1] = glm::vec4(0.0f, COMPUTER_H, 0.0f, 0.0f);
+        screen[2] = glm::vec4(c.n, 0.0f);
+        screen[3] = glm::vec4(c.origin, 1.0f);
+        // 화면의 (x, y) ~ (x + w, y + h) 부분 (가운데 원점 사각형이므로 가운데로 옮겨 키운다)
+        auto quad = [&](float x, float y, float w, float h, float lift, const glm::vec3& color, GLuint tex) {
+            glm::mat4 m = glm::translate(screen, glm::vec3(x + w * 0.5f, y + h * 0.5f, lift));
+            shader.SetMat4("model", glm::scale(m, glm::vec3(w, h, 1.0f)));
+            shader.SetVec3("Kd", color);
+            shader.SetInt("useTexture", tex != 0);
+            if (tex) glBindTexture(GL_TEXTURE_2D, tex);
+            glDrawArrays(GL_TRIANGLES, 0, 6);
+        };
+        glVertexAttribI4ui(3, 0, 0, 0, 0);
+        bool waiting = p.diagnose < 0.0f, done = p.diagnose >= DIAGNOSE_TIME;
+        float progress = waiting ? 0.0f : glm::clamp(p.diagnose / DIAGNOSE_TIME, 0.0f, 1.0f);
+        quad(0.0f, 0.0f, 1.0f, 1.0f, 0.010f, glm::vec3(0.0f), 0);                                     // 검은 바탕
+        quad(0.1f, 0.55f, 0.8f, 0.2f, 0.015f, glm::vec3(1.0f),
+             waiting ? waitText_ : done ? diagnosedText_ : diagnosingText_);
+        quad(0.1f, 0.25f, 0.8f, 0.16f, 0.015f, glm::vec3(0.03f, 0.12f, 0.04f), 0);                    // 빈 칸
+        if (progress > 0.0f)
+            quad(0.12f, 0.27f, 0.76f * progress, 0.12f, 0.020f, glm::vec3(0.25f, 1.0f, 0.35f), 0);   // 찬 칸
+    }
+    glBindVertexArray(0);
+    shader.SetInt("useTexture", 0);
+    shader.SetInt("emissive", 0);
 }
 
 bool Character::AllTreated() const {
@@ -507,6 +603,7 @@ void Character::DrawMonitors(const Shader& shader, const Items& items) const {
             glBindTexture(GL_TEXTURE_2D, doneTex_);
         }
         else {
+            if (p.diagnose < DIAGNOSE_TIME) continue;     // 진단이 끝나야 필요한 약이 뜬다
             m = glm::scale(m, glm::vec3(SCREEN_ITEM, SCREEN_ITEM, 1.0f));
             shader.SetVec3("Kd", glm::vec3(1.0f));
             glBindTexture(GL_TEXTURE_2D, items.Texture(p.need));

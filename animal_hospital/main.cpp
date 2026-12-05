@@ -175,6 +175,7 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
                 }
             }
         }
+        else if (hasCharacter && character.TryDiagnose(camera)) {}
         else if (hasCharacter && character.TryTreat(camera, items)) {}
         else if (coffee.TryDrink(camera, sanity)) {}
         else if (items.TryPickUp(camera)) {}
@@ -382,6 +383,7 @@ int main(int argc, char** argv) {
         entrance.DrawOpaque(shader);
         items.Draw(shader, camera);
         if (hasCharacter) character.DrawMonitors(shader, items);
+        if (hasCharacter) character.DrawComputers(shader);
         if (hasCharacter) character.DrawEffects(shader, camera);
         // 사무실 모니터 : 받을 환자가 남았으면 그 수, 다 받았으면 치료하라는 안내
         if (hasCharacter) {

@@ -28,8 +28,12 @@ public:
     void DrawEffects(const Shader& shader, const Camera& camera) const;
 
     // 누운 환자(또는 그 모니터)를 바라보고 있으면 E 를 이 환자에게 쓴다 (true).
-    // 손에 든 아이템이 모니터의 약과 같으면 치료하고 아이템을 쓴다
+    // 검사 전이면 검사하고, 진단이 끝났으면 손에 든 아이템이 모니터의 약과 같을 때 치료하고 아이템을 쓴다
     bool TryTreat(const Camera& camera, Items& items);
+    // 검사한 환자의 침대 옆 컴퓨터를 바라보고 있으면 진단을 시작한다 (로딩바가 다 차면 모니터에 약이 뜬다)
+    bool TryDiagnose(const Camera& camera);
+    // 침대 옆 컴퓨터 화면 : 진단 대기 / 진단 중 (초록 로딩바) / 진단 완료
+    void DrawComputers(const Shader& shader) const;
     int AimedPatient(const Camera& camera) const;   // 바라보는 치료 전 환자 (없으면 -1)
 
     // 환자 4명(미믹 포함)을 모두 받고, 병실의 환자를 모두 치료했는지 (하루 끝)
@@ -86,6 +90,8 @@ private:
         float effectTimer = 0.0f;       // 다음 이펙트가 나올 때까지 남은 시간
         float lie = 0.0f;               // 0 = 서 있음, 1 = 침대에 누움
         bool inBed = false;
+        bool examined = false;          // 침대에서 검사했는지
+        float diagnose = -1.0f;         // 컴퓨터 진단 진행 시간 (-1 = 시작 전, DIAGNOSE_TIME 이상 = 끝)
     };
 
     int Handled() const;                // 오늘 받은 환자 수 (병실에 들어간 환자 + 미믹)
@@ -108,6 +114,7 @@ private:
     std::vector<Patient> patients_;     // 병실에 들어간 (들어가는 중인) 환자들
     GLuint screenVao_ = 0, screenVbo_ = 0;  // 모니터 화면용 가운데 원점 사각형
     GLuint doneTex_ = 0;                // 치료 완료 그림 (success.png)
+    GLuint waitText_ = 0, diagnosingText_ = 0, diagnosedText_ = 0;  // 침대 옆 컴퓨터 화면 글자 (도트)
 
     // 치료 이펙트 하나 : 크기가 커졌다가 작아지며 사라진다
     struct Effect {
