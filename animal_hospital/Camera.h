@@ -35,4 +35,9 @@ public:
 
 private:
     void TryMove(const glm::vec3& delta, const CollisionWorld* world);
+    void UpdateHeadBob(float moved, float dt);       // moved : 이번 프레임에 실제로 걸은 거리
+
+    // 걸을 때 화면 흔들림 (위치는 그대로 두고 보이는 시점만 흔든다)
+    float bobPhase_ = 0.0f;         // 걸음 주기 (2π = 왼발 + 오른발)
+    float bobWeight_ = 0.0f;        // 흔들림 세기 (0 = 서 있음, 1 = 걷기, 달리면 더 크다)
 };

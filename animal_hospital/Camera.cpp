@@ -8,8 +8,32 @@ glm::vec3 Camera::Front() const {
                                     sin(glm::radians(yaw)) * cos(glm::radians(pitch))));
 }
 
+// 걸을 때 화면 흔들림
+static const float STRIDE = 5.0f;             // 한 걸음 거리 (모델 단위 약 6.5 = 1m)
+static const float BOB_UP = 0.11f;            // 위아래 흔들림 (한 걸음에 한 번)
+static const float BOB_SIDE = 0.065f;         // 좌우 흔들림 (두 걸음에 한 번, 체중이 옮겨 가는 느낌)
+static const float BOB_ROLL = 0.4f;           // 좌우 기울어짐 (도)
+
 glm::mat4 Camera::ViewMatrix() const {
-    return glm::lookAt(position, position + Front(), glm::vec3(0, 1, 0));
+    glm::vec3 front = Front();
+    glm::vec3 right = glm::normalize(glm::cross(front, glm::vec3(0, 1, 0)));
+    glm::vec3 up = glm::cross(right, front);
+
+    // 발이 땅에 닿을 때 가장 낮아지도록 |sin| 모양으로 위아래, sin 으로 좌우
+    float step = std::sin(bobPhase_);
+    glm::vec3 eye = position
+                  + glm::vec3(0, 1, 0) * (BOB_UP * bobWeight_ * (std::fabs(step) * 2.0f - 1.0f))
+                  + right * (BOB_SIDE * bobWeight_ * step);
+    up = glm::rotate(glm::mat4(1.0f), glm::radians(BOB_ROLL * bobWeight_ * step), front) * glm::vec4(up, 0.0f);
+    return glm::lookAt(eye, eye + front, up);
+}
+
+void Camera::UpdateHeadBob(float moved, float dt) {
+    if (flyMode) moved = 0.0f;
+    bobPhase_ = std::fmod(bobPhase_ + moved / STRIDE * glm::pi<float>(), glm::two_pi<float>());
+    // 걷는 속도에 맞춰 세기를 부드럽게 바꾼다 (멈추면 서서히 가라앉는다)
+    float target = dt > 0.0f ? glm::min(moved / dt / walkSpeed, 1.4f) : 0.0f;
+    bobWeight_ += (target - bobWeight_) * glm::min(dt * 8.0f, 1.0f);
 }
 
 glm::mat4 Camera::ProjectionMatrix(float aspect) const {
@@ -74,10 +98,13 @@ void Camera::Update(GLFWwindow* w, float dt, const CollisionWorld* world) {
         if (glfwGetKey(w, GLFW_KEY_SPACE) == GLFW_PRESS) dir.y += 1;
         if (glfwGetKey(w, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS) dir.y -= 1;
     }
-    if (glm::length(dir) <= 0.0f) return;
+    if (glm::length(dir) <= 0.0f) { UpdateHeadBob(0.0f, dt); return; }
 
+    glm::vec3 before = position;
     dir = glm::normalize(dir) * speed * dt;
     // 큰 이동은 잘게 나눠서 벽을 뚫지 않게
     int steps = (int)std::ceil(glm::length(dir) / (radius * 0.5f));
     for (int i = 0; i < steps; ++i) TryMove(dir / (float)steps, world);
+    // 벽에 막혀 제자리걸음일 때는 흔들리지 않게, 실제로 움직인 거리만 쓴다
+    UpdateHeadBob(glm::length(glm::vec2(position.x - before.x, position.z - before.z)), dt);
 }
