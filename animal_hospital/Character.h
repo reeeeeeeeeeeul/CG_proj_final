@@ -60,7 +60,7 @@ public:
     int Index() const { return guest_.model; }                     // 0 ~ 4 (character1 ~ 5)
     bool IsMimic() const { return mimic_; }                        // 이번 손님이 미믹인지
     bool PhotoIsMimic() const { return photoMimic_; }              // 사진에 미믹 모습이 찍히는지
-    int IdCard() const { return idCard_; }                         // 0 = 정상, 1 = 사진이 미믹, 2 = 이름이 깨짐
+    int IdCard() const { return idCard_; }                         // 0 = 정상, 1 = 사진이 미믹
     bool DocumentGarbled() const { return docGarbled_; }           // 서류의 이름이 깨져서 찍히는지
 
 private:
@@ -100,8 +100,8 @@ private:
     State state_ = State::Gone;
     bool mimic_ = false;                // true = 미믹, false = 정상 환자
     bool photoMimic_ = false;           // 미믹 단서 1 : 사진이 이상함
-    int idCard_ = 0;                    // 미믹 단서 2·3 : 신분증 사진 / 이름이 이상함 (1, 2)
-    bool docGarbled_ = false;           // 미믹 단서 4 : 서류의 이름이 깨짐
+    int idCard_ = 0;                    // 미믹 단서 2 : 신분증 사진이 미믹 (1)
+    bool docGarbled_ = false;           // 미믹 단서 3 : 서류의 이름이 깨짐
     float goneTime_ = 0.0f;             // 나간 뒤 지난 시간
     int mimicsHandled_ = 0;             // 오늘 돌려보내거나 사라진 미믹 수 (환자 수에 넣는다)
     float waitTime_ = 0.0f;             // 창 앞에 선 뒤 지난 시간 (신분증 제출)

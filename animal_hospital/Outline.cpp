@@ -1,5 +1,6 @@
 #include "Outline.h"
 #include "Utils.h"
+#include "Items.h"
 #include <algorithm>
 #include <iostream>
 
@@ -30,6 +31,9 @@ bool Outline::Create() {
     shader_.SetFloat("outerWidth", OUTER_WIDTH);
     shader_.SetVec3("outerColor", OUTER_COLOR);
     shader_.SetFloat("innerShade", INNER_SHADE);
+    glUniform1ui(shader_.Loc("itemIdBase"), Items::ID_BASE);
+    glUniform1ui(shader_.Loc("itemIdStep"), Items::ID_STEP);
+    glUniform3fv(shader_.Loc("itemColors"), Items::COLOR_COUNT, &Items::OUTLINE_COLORS[0].x);
     return true;
 }
 

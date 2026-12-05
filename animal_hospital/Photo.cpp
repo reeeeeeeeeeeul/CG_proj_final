@@ -105,17 +105,16 @@ bool Photo::Create() {
     glEnableVertexAttribArray(2);
     glBindVertexArray(0);
 
-    // 신분증 : 0 = 정상, 1 = 사진 칸에 미믹 사진을 붙인 것, 2 = 이름이 깨진 것 (wrong2)
+    // 신분증 : 0 = 정상, 1 = 사진 칸에 미믹 사진을 붙인 것
     for (int i = 0; i < COUNT; ++i) {
         std::string base = "resorce/character" + std::to_string(i + 1);
         normal_[i] = Load(base + "_pic.png");
         mimic_[i] = Load(base + "_pic_mimic.png");
         if (!normal_[i] || !mimic_[i]) return false;
         id_[i][0] = Load(base + "_ID.png");
-        id_[i][2] = Load(base + "_ID_wrong2.png");
         std::string card = FindAsset(base + "_ID.png"), pic = FindAsset(base + "_pic_mimic.png");
         id_[i][1] = LoadTextureWithInset(card, pic, ID_PHOTO_BOX, ID_PHOTO_CROP);
-        for (int k = 0; k < 3; ++k)
+        for (int k = 0; k < 2; ++k)
             if (!id_[i][k]) return false;
     }
     return true;

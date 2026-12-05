@@ -276,7 +276,13 @@ int main(int argc, char** argv) {
     // 문과 커피잔은 따로 움직이거나 숨길 수 있게 parts 로 분리한다
     std::vector<std::string> partNames = DoorSystem::ObjectNames();
     partNames.insert(partNames.end(), Coffee::ObjectNames().begin(), Coffee::ObjectNames().end());
+    partNames.insert(partNames.end(), Items::OldShelfNames().begin(), Items::OldShelfNames().end());
     if (!model.Load(objPath, partNames)) { std::cerr << "OBJ 로딩 실패\n"; return -1; }
+    // 예전 벽 선반은 약품 수납장으로 바뀌었다
+    for (auto& name : Items::OldShelfNames()) {
+        int p = model.FindPart(name);
+        if (p >= 0) model.parts[p].visible = false;
+    }
     model.Upload();
 
     Room room;
@@ -309,7 +315,7 @@ int main(int argc, char** argv) {
     entrance.Create(world, camera.floorY);
 
     coffee.Create(model);
-    if (!items.Create()) return -1;
+    if (!items.Create(world, camera.floorY)) return -1;
     if (!photo.Create()) return -1;
     Hud hud;
     if (!hud.Create()) return -1;

@@ -13,6 +13,10 @@ uniform usampler2D idTex;
 uniform float texelScale;    // 1080p 기준 한 픽셀이 실제 몇 픽셀인지 (1440p 이면 1.33)
 uniform float outerWidth;    // 바깥선 굵기 (1080p 픽셀, 최대 4)
 uniform vec3  outerColor;
+// 약품 아이템 : 물체 번호 itemIdBase + 색 x itemIdStep + n → 바깥선을 그 약의 색으로
+uniform uint  itemIdBase;
+uniform uint  itemIdStep;
+uniform vec3  itemColors[4];
 uniform float innerShade;    // 안쪽선 밝기 (물체 색에 곱하는 값)
 uniform float nearPlane;
 uniform float farPlane;
@@ -33,9 +37,16 @@ float invDepth(ivec2 p) {
 // 법선은 [0,1] 로 저장되어 있으므로 [-1,1] 로 되돌린다
 vec3 normalAt(ivec2 p) { return texelFetch(normalTex, p, 0).xyz * 2.0 - 1.0; }
 
+vec3 lineColor(uint id) {
+    if (id >= itemIdBase && id < itemIdBase + 4u * itemIdStep) return itemColors[(id - itemIdBase) / itemIdStep];
+    return outerColor;
+}
+
 // 주변에 나를 가리는 다른 물체가 있으면 그 물체의 바깥선이다 (선은 물체의 바깥쪽에 생긴다)
-float outerEdge(ivec2 base, uint id, float c) {
+// 결과 : rgb = 선 색 (앞에 있는 물체의 선 색), a = 선 진하기
+vec4 outerEdge(ivec2 base, uint id, float c) {
     float edge = 0.0;
+    vec3 color = outerColor;
     float reach = outerWidth + 0.5;           // 이보다 먼 칸은 결과에 영향이 없으므로 읽지 않는다
     for (int y = -4; y <= 4; ++y)
         for (int x = -4; x <= 4; ++x) {
@@ -50,10 +61,11 @@ float outerEdge(ivec2 base, uint id, float c) {
             bool inFront = ratio > 1.05 || (ratio > 0.95 && other > id);
             // 내가 앞쪽이면 경계 한 픽셀만 살짝 덮어, 선과 물체 사이에 배경색이 비치지 않게 한다
             float width = inFront ? clamp(outerWidth * o * FULL_WIDTH_DISTANCE, 1.0, outerWidth) : 1.0;
-            edge = max(edge, clamp(width + 0.5 - len, 0.0, 1.0));
-            if (edge >= 1.0) return 1.0;      // 이미 완전히 선이면 더 볼 필요 없음
+            float e = clamp(width + 0.5 - len, 0.0, 1.0);
+            if (e > edge) { edge = e; color = lineColor(inFront ? other : id); }
+            if (edge >= 1.0) break;           // 이미 완전히 선이면 더 볼 필요 없음
         }
-    return edge;
+    return vec4(color, edge);
 }
 
 float innerEdge(ivec2 base, uint id, float c) {
@@ -78,6 +90,7 @@ void main() {
     float c = invDepth(base);
     vec3 color = texelFetch(colorTex, base, 0).rgb;
     color = mix(color, color * innerShade, innerEdge(base, id, c));
-    color = mix(color, outerColor, outerEdge(base, id, c));
+    vec4 outer = outerEdge(base, id, c);
+    color = mix(color, outer.rgb, outer.a);
     FragColor = vec4(color, 1.0);
 }

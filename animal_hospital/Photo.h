@@ -35,7 +35,7 @@ private:
     static constexpr int COUNT = 5;                 // character1 ~ character5
     GLuint normal_[COUNT] = {};                     // 정상 환자 사진
     GLuint mimic_[COUNT] = {};                      // 미믹 사진
-    GLuint id_[COUNT][3] = {};                      // 신분증 : 정상, wrong1, wrong2
+    GLuint id_[COUNT][2] = {};                      // 신분증 : 정상, 사진이 미믹
     GLuint showing_ = 0;
     bool idReady_ = false;
     GLuint cardVao_ = 0, cardVbo_ = 0;              // 0~1 사각형 (신분증 카드)

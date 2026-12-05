@@ -150,12 +150,11 @@ void Character::Spawn() {
     photoMimic_ = false;
     idCard_ = 0;
     docGarbled_ = false;
-    // 미믹은 단서가 딱 하나 (각 1/4) : 사진 / 신분증 사진 / 신분증 이름 / 서류 이름
+    // 미믹은 단서가 딱 하나 (각 1/3) : 사진 / 신분증 사진 / 서류 이름
     if (mimic_) {
-        switch (rand() % 4) {
+        switch (rand() % 3) {
         case 0: photoMimic_ = true; break;              // 사진을 찍으면 미믹 모습
         case 1: idCard_ = 1; break;                     // 신분증 사진이 미믹 모습
-        case 2: idCard_ = 2; break;                     // 신분증 이름이 깨져 있음
         default: docGarbled_ = true;                    // 출력한 서류의 이름이 깨져 있음
         }
     }
