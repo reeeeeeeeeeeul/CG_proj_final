@@ -1,7 +1,7 @@
-# Blender 5.2.3 LTS MTL File: 'cumputer_graphics.blend'
+# Blender 5.2.2 LTS MTL File: 'cumputer_graphics.blend'
 # www.blender.org
 
-newmtl Material
+newmtl Material.001
 Ns 250.000000
 Ka 1.000000 1.000000 1.000000
 Kd 0.075130 0.044786 0.025319
@@ -29,7 +29,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd camera_base.png
+map_Kd C:/CG_proj_final/animal_hospital/resorce/camera_base.png
 
 newmtl Material.006
 Ns 28.639050
@@ -52,6 +52,16 @@ d 1.000000
 illum 2
 
 newmtl Wood_-_Plywood.001
+Ns 62.500000
+Ka 1.000000 1.000000 1.000000
+Kd 0.532429 0.415583 0.219735
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.000000
+d 1.000000
+illum 2
+
+newmtl Wood_-_Plywood.002
 Ns 62.500000
 Ka 1.000000 1.000000 1.000000
 Kd 0.532429 0.415583 0.219735
