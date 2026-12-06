@@ -100,9 +100,11 @@ bool Sfx::Load(const std::string& relPath, float volume, bool loop, float loopSe
     return true;
 }
 
-void Sfx::Play() {
+void Sfx::Play(float startSeconds) {
     if (!sound_) return;
-    ma_sound_seek_to_pcm_frame((ma_sound*)sound_, 0);
+    ma_uint32 rate = 0;
+    ma_sound_get_data_format((ma_sound*)sound_, nullptr, nullptr, &rate, nullptr, 0);
+    ma_sound_seek_to_pcm_frame((ma_sound*)sound_, (ma_uint64)(startSeconds * rate));
     ma_sound_start((ma_sound*)sound_);
 }
 

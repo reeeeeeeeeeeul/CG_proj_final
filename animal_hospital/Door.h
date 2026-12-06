@@ -25,6 +25,8 @@ public:
     // pos 에 있는 문을 연다 / 닫는다 (손님이 병실에 드나들 때)
     void OpenAt(const glm::vec3& pos);
     void CloseAt(const glm::vec3& pos);
+    // OpenAt 으로 열기 시작한 문 위치들을 돌려주고 비운다 (문 소리용)
+    std::vector<glm::vec3> TakeOpened();
     void Update(float dt, Model& model, CollisionWorld& world, const Camera& camera);
 
 private:
@@ -39,4 +41,5 @@ private:
     };
     static glm::mat4 Transform(const Door& d);
     std::vector<Door> doors_;
+    std::vector<glm::vec3> opened_;     // OpenAt 으로 막 열기 시작한 문 위치
 };

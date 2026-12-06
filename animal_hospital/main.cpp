@@ -83,6 +83,8 @@ Sanity sanity;
 const int MIMIC_PENALTY = 30;          // 미믹을 들이려 했을 때 정신력 감소
 const float LOADING_VOLUME = 0.6f;    // 컴퓨터 로딩음 크기 (0 ~ 1)
 const float UI_VOLUME = 0.7f;         // 클릭 / 컴퓨터 / 카메라 / 치료 효과음 크기 (0 ~ 1)
+const float PRINTER_START = 0.85f;    // printer.mp3 앞쪽 무음 길이 (초)
+const float DOOR_SOUND_DIST = 45.0f;  // 손님이 여는 문은 이 거리 안에 있을 때만 소리가 들린다
 const float SIREN_VOLUME = 0.5f;      // 셔터를 내렸을 때 사이렌 크기 (0 ~ 1)
 const float SIREN_LOOP_SECONDS = 2.0f; // 사이렌 파일의 앞 2초만 반복
 const int WRONG_REJECT_PENALTY = 30;   // 정상 손님을 내쫓았을 때 정신력 감소
@@ -93,7 +95,7 @@ Items items;
 Photo photo;
 Paperwork paperwork;
 // 상호작용 효과음 (main 안에서 만들고 여기에 연결한다. 오디오 장치보다 먼저 정리되도록 전역 객체로 두지 않는다)
-struct UiSounds { Sfx click, computer, camera, heal; };
+struct UiSounds { Sfx click, computer, camera, heal, door; };
 UiSounds* uiSounds = nullptr;
 Day day;
 int winW = 1280, winH = 720;
@@ -198,7 +200,7 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
         }
         else if (coffee.TryDrink(camera, sanity)) {}
         else if (items.TryPickUp(camera)) {}
-        else if (doors.Aimed(camera) >= 0) doors.Toggle(camera);
+        else if (doors.Aimed(camera) >= 0) { doors.Toggle(camera); sound = &UiSounds::door; }
         else sound = nullptr;                   // 아무것도 바라보지 않으면 소리 없음
         if (sound && uiSounds) (uiSounds->*sound).Play();
         break;
@@ -351,6 +353,10 @@ int main(int argc, char** argv) {
     // 컴퓨터 로딩음 : 서류 출력 / 진단 로딩바가 차는 동안만 튼다
     Sfx loadingSound;
     if (autoShot.empty()) loadingSound.Load(Sfx::COMPUTER_LOADING, LOADING_VOLUME);
+    // 프린터 소리 : 서류가 나오는 동안만 (파일 앞쪽 무음은 건너뛴다)
+    Sfx printerSound;
+    if (autoShot.empty()) printerSound.Load(Sfx::PRINTER, UI_VOLUME);
+    bool entranceWasOpening = false;
     Sfx siren;
     if (autoShot.empty()) siren.Load(Sfx::SIREN, SIREN_VOLUME, true, SIREN_LOOP_SECONDS);
     UiSounds ui;
@@ -359,6 +365,7 @@ int main(int argc, char** argv) {
         ui.computer.Load(Sfx::COMPUTER_CLICK, UI_VOLUME);
         ui.camera.Load(Sfx::CAMERA_CLICK, UI_VOLUME);
         ui.heal.Load(Sfx::HEAL, UI_VOLUME);
+        ui.door.Load(Sfx::DOOR_OPEN, UI_VOLUME);
     }
     uiSounds = &ui;
     day.Start(autoShot.empty());    // 확인용 스크린샷은 Day 1 화면 없이 바로 찍는다
@@ -400,8 +407,18 @@ int main(int argc, char** argv) {
             bool loading = paperwork.Loading() || (hasCharacter && character.Diagnosing());
             if (loading && !loadingSound.Playing()) loadingSound.Play();
             if (!loading && loadingSound.Playing()) loadingSound.Stop();
+            bool printing = paperwork.Printing();
+            if (printing && !printerSound.Playing()) printerSound.Play(PRINTER_START);
+            if (!printing && printerSound.Playing()) printerSound.Stop();
         }
-        entrance.Update(dt, hasCharacter && character.GuestNear(EntranceDoor::Center(), ENTRANCE_OPEN_DIST));
+        // 문 소리 : 환자가 병실 문을 열 때, 손님이 다가와 정문이 열리기 시작할 때 (가까이 있을 때만)
+        for (const glm::vec3& d : doors.TakeOpened())
+            if (glm::length(d - camera.position) < DOOR_SOUND_DIST) ui.door.Play();
+        bool entranceOpening = hasCharacter && character.GuestNear(EntranceDoor::Center(), ENTRANCE_OPEN_DIST);
+        if (entranceOpening && !entranceWasOpening && glm::length(EntranceDoor::Center() - camera.position) < DOOR_SOUND_DIST)
+            ui.door.Play();
+        entranceWasOpening = entranceOpening;
+        entrance.Update(dt, entranceOpening);
         bool idReady = hasCharacter && character.IdSubmitted();
         photo.SetIdReady(idReady);
         shutter.Update(dt);

@@ -87,9 +87,15 @@ static const float NEAR_DIST = 3.0f;
 void DoorSystem::OpenAt(const glm::vec3& pos) {
     for (auto& d : doors_) {
         if (glm::length(glm::vec2(d.center.x - pos.x, d.center.z - pos.z)) > NEAR_DIST) continue;
-        if (d.target == 0.0f) d.target = d.outward;
+        if (d.target == 0.0f) { d.target = d.outward; opened_.push_back(d.center); }
         return;
     }
+}
+
+std::vector<glm::vec3> DoorSystem::TakeOpened() {
+    std::vector<glm::vec3> out;
+    out.swap(opened_);
+    return out;
 }
 
 void DoorSystem::CloseAt(const glm::vec3& pos) {

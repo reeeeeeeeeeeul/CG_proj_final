@@ -27,6 +27,7 @@ public:
     bool PickUp();
     bool Holding() const { return state_ == State::Held; }
     bool Loading() const { return state_ == State::Loading; }     // 컴퓨터 로딩바가 차는 중
+    bool Printing() const { return state_ == State::Printing; }   // 프린터에서 서류가 나오는 중
     // 서류를 쓰거나(입원) 버린다 (손님이 바뀌거나 다음 날)
     void Reset() { state_ = State::Idle; time_ = 0.0f; }
 

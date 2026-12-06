@@ -34,12 +34,14 @@ public:
     static constexpr const char* COMPUTER_CLICK = "sound/computer_click.wav";   // 컴퓨터 조작
     static constexpr const char* CAMERA_CLICK = "sound/camera_click.mp3";   // 사진 찍기
     static constexpr const char* HEAL = "sound/heal.wav";                   // 치료 완료
+    static constexpr const char* DOOR_OPEN = "sound/door_open.mp3";         // 문 여닫기
+    static constexpr const char* PRINTER = "sound/printer.mp3";             // 프린터 출력
 
     ~Sfx();
     // 실패하면 false (그 뒤 Play 는 아무 일도 안 한다). loop 면 Stop 할 때까지 반복
     // loopSeconds > 0 이면 앞부분 그 초만큼만 반복한다
     bool Load(const std::string& relPath, float volume, bool loop = false, float loopSeconds = 0.0f);
-    void Play();                        // 처음부터 재생
+    void Play(float startSeconds = 0.0f);   // startSeconds 초 지점부터 재생 (앞쪽 무음을 건너뛸 때)
     void Stop();
     bool Playing() const;
 
