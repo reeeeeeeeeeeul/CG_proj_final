@@ -100,6 +100,11 @@ Paperwork paperwork;
 struct UiSounds { Sfx click, computer, camera, heal, door; };
 UiSounds* uiSounds = nullptr;
 Day day;
+// 게임 오버 : 정신력이 다 닳으면 모든 것이 멈추고 화면이 붉게 어두워진다. 안내가 뜬 뒤 R 로 Day 1 부터 다시
+float gameOverTime = -1.0f;            // 게임 오버 뒤 지난 시간 (-1 = 게임 중)
+bool restartRequested = false;
+const float GAME_OVER_FADE = 2.0f;     // 화면이 다 덮이기까지 (초)
+const float GAME_OVER_HINT = 2.5f;     // 이 시간이 지나야 다시 하기 안내가 뜨고 R 을 받는다
 int winW = 1280, winH = 720;
 bool firstMouse = true;
 double lastX = 0, lastY = 0;
@@ -108,7 +113,7 @@ bool screenshotRequested = false;
 // E 표시 : 손이 닿는 거리 안의 상호작용 대상(KeyCallback 의 E 처리와 같은 대상들)을 화면 좌표로 옮긴다
 std::vector<HudPrompt> InteractPrompts(const glm::mat4& viewProjection) {
     std::vector<HudPrompt> screen;
-    if (day.Busy() || photo.IsShowing()) return screen;
+    if (day.Busy() || photo.IsShowing() || gameOverTime >= 0.0f) return screen;
     std::vector<Prompt> world;
     photo.AddPrompts(camera, world);
     if (hasCharacter) character.AddPrompts(camera, paperwork.Holding(), world);
@@ -150,8 +155,11 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     if (action != GLFW_PRESS) return;
     switch (key) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
+    case GLFW_KEY_R:
+        if (gameOverTime >= GAME_OVER_HINT) restartRequested = true;    // 게임 오버 화면에서만
+        break;
     case GLFW_KEY_E:
-        if (day.Busy()) break;      // 화면이 바뀌는 중에는 아무것도 하지 않는다
+        if (day.Busy() || gameOverTime >= 0.0f) break;      // 화면이 바뀌는 중이나 게임 오버면 아무것도 하지 않는다
         // 사진이 떠 있으면 먼저 닫는다
         // 그 외에는 바라보는 대상에 따라 : 카메라 → 파일 철 → 컴퓨터(서류 출력) → 프린터 서류 → 창 앞 손님(병실로 보내기)
         //   → 셔터 버튼 → 누운 환자(치료) → 커피 → 선반 아이템 → 문 순서로 확인
@@ -406,8 +414,32 @@ int main(int argc, char** argv) {
             fpsFrames = 0;
         }
 
-        if (day.Update(dt, hasCharacter && character.AllTreated())) StartNewDay();
-        if (!day.Busy()) camera.Update(window, dt, &world);     // 화면이 바뀌는 중에는 움직이지 않는다
+        // 게임 오버 : 정신력이 다 닳는 순간 소리를 끄고 모든 것을 멈춘다
+        if (gameOverTime < 0.0f && sanity.Empty()) {
+            gameOverTime = 0.0f;
+            siren.Stop();
+            loadingSound.Stop();
+            printerSound.Stop();
+            bgm.SetPaused(true);
+            photo.Close();
+            std::cout << "[게임 오버] 정신력이 바닥났습니다\n";
+        }
+        bool gameOver = gameOverTime >= 0.0f;
+        if (gameOver) gameOverTime += dt;
+        // R : Day 1 부터 처음 상태로 다시
+        if (restartRequested) {
+            restartRequested = false;
+            gameOverTime = -1.0f;
+            gameOver = false;
+            sanity.Reset();
+            day.Start(true);
+            StartNewDay();
+            bgm.Stop();
+            bgm.Play(Bgm::GAME);    // 배경음악도 처음부터
+        }
+
+        if (!gameOver && day.Update(dt, hasCharacter && character.AllTreated())) StartNewDay();
+        if (!day.Busy() && !gameOver) camera.Update(window, dt, &world);     // 화면이 바뀌는 중이나 게임 오버면 움직이지 않는다
         for (int s = camera.TakeSteps(); s > 0; --s) {
             footsteps[nextFootstep].Play();
             // 다음 발소리는 방금과 다른 것 중에서 무작위로
@@ -415,12 +447,12 @@ int main(int argc, char** argv) {
         }
         doors.Update(dt, model, world, camera);
         // 셔터가 내려가 있는 동안은 다음 손님이 오지 않는다 (플레이어가 버튼으로 다시 올린다)
-        if (hasCharacter && character.Update(dt, doors, shutter.IsUp())) paperwork.Reset();
+        if (!gameOver && hasCharacter && character.Update(dt, doors, shutter.IsUp())) paperwork.Reset();
         // 사이렌 : 셔터가 내려가 있는 동안 반복. 그동안 배경음악은 멈춰 둔다
-        if (shutter.IsDown() && !siren.Playing()) { siren.Play(); bgm.SetPaused(true); }
-        if (!shutter.IsDown() && siren.Playing()) { siren.Stop(); bgm.SetPaused(false); }
-        paperwork.Update(dt);
-        {
+        if (!gameOver && shutter.IsDown() && !siren.Playing()) { siren.Play(); bgm.SetPaused(true); }
+        if (!gameOver && !shutter.IsDown() && siren.Playing()) { siren.Stop(); bgm.SetPaused(false); }
+        if (!gameOver) paperwork.Update(dt);
+        if (!gameOver) {
             bool loading = paperwork.Loading() || (hasCharacter && character.Diagnosing());
             if (loading && !loadingSound.Playing()) loadingSound.Play();
             if (!loading && loadingSound.Playing()) loadingSound.Stop();
@@ -439,7 +471,7 @@ int main(int argc, char** argv) {
         bool idReady = hasCharacter && character.IdSubmitted();
         photo.SetIdReady(idReady);
         shutter.Update(dt);
-        if (!day.Busy()) sanity.Update(dt);
+        if (!day.Busy() && !gameOver) sanity.Update(dt);
 
         outline.Begin(winW, winH, NIGHT_SKY);     // 정문 밖은 밤
 
@@ -490,6 +522,10 @@ int main(int argc, char** argv) {
         info.darkness = day.Darkness();
         info.note = day.Note();
         info.dt = dt;
+        if (gameOver) {
+            info.gameOver = glm::clamp(gameOverTime / GAME_OVER_FADE, 0.0f, 1.0f);
+            info.gameOverHint = glm::clamp((gameOverTime - GAME_OVER_HINT) / 0.6f, 0.0f, 1.0f);
+        }
         hud.Draw(winW, winH, info);
 
         ++frame;

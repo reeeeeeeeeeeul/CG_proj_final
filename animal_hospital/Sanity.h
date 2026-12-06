@@ -12,6 +12,8 @@ public:
     void Recover(int amount);       // 회복 (최대 MAX)
     void Damage(int amount);        // 감소 (최소 0)
     int Value() const { return value_; }
+    bool Empty() const { return value_ <= 0; }      // 다 닳았다 → 게임 오버
+    void Reset() { value_ = MAX; timer_ = 0.0f; }   // 처음부터 다시 할 때
 
 private:
     int value_ = MAX;

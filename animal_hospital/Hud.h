@@ -27,6 +27,8 @@ struct HudInfo {
     float darkness = 0.0f;      // 화면을 덮는 검은색 (0 ~ 1, 페이드)
     float note = 0.0f;          // Day 메모지 불투명도 (0 ~ 1)
     float dt = 0.0f;            // 지난 프레임부터 흐른 시간 (깎인 정신력 숫자 애니메이션)
+    float gameOver = 0.0f;      // 게임 오버 화면 (0 = 없음 ~ 1 = 다 덮임, 페이드)
+    float gameOverHint = 0.0f;  // "R : 처음부터 다시" 안내 불투명도 (0 ~ 1)
 };
 
 class Hud {
@@ -58,4 +60,5 @@ private:
     std::vector<Popup> popups_;
     std::map<int, TextImage> popupText_;         // 깎인 양별 "-N" 글자 (처음 쓸 때 만든다)
     int lastSanity_ = -1;                        // 지난 프레임의 정신력
+    TextImage gameOverTitle_, gameOverSub_, gameOverHint_;  // 게임 오버 화면 글자
 };

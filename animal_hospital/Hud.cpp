@@ -27,6 +27,9 @@ static const glm::vec3 POPUP_RED(1.0f, 0.22f, 0.20f);
 static const float POPUP_TIME = 1.6f;      // 떠 있는 시간 (초)
 static const float POPUP_RISE = 50.0f;     // 그동안 위로 떠오르는 거리 (1080p 픽셀)
 static const float POPUP_FADE = 0.6f;      // 마지막 이 시간 동안 서서히 사라진다
+static const int GAME_OVER_FONT = 150, GAME_OVER_SUB_FONT = 44, GAME_OVER_HINT_FONT = 34;
+static const glm::vec3 GAME_OVER_RED(0.85f, 0.06f, 0.05f);
+static const glm::vec3 GAME_OVER_BG(0.10f, 0.0f, 0.0f);   // 화면을 덮는 아주 어두운 빨강
 
 bool Hud::Create() {
     if (!shader_.Load(FindAsset("shader/hud.vert"), FindAsset("shader/hud.frag"))) return false;
@@ -59,6 +62,11 @@ bool Hud::Create() {
     for (int i = 0; i < DAY_COUNT; ++i) days_[i] = tex[3 + i];
 
     MakeTextImage(label_, L"정신력", LABEL_FONT * TEXT_SUPERSAMPLE, (OUTLINE + 2) * TEXT_SUPERSAMPLE);
+    MakeTextImage(gameOverTitle_, L"GAME OVER", GAME_OVER_FONT * TEXT_SUPERSAMPLE, (OUTLINE + 2) * TEXT_SUPERSAMPLE);
+    MakeTextImage(gameOverSub_, L"정신력이 바닥났습니다...", GAME_OVER_SUB_FONT * TEXT_SUPERSAMPLE,
+                  (OUTLINE + 2) * TEXT_SUPERSAMPLE);
+    MakeTextImage(gameOverHint_, L"R : 처음부터 다시      ESC : 종료", GAME_OVER_HINT_FONT * TEXT_SUPERSAMPLE,
+                  (OUTLINE + 2) * TEXT_SUPERSAMPLE);
     return true;
 }
 
@@ -180,6 +188,20 @@ void Hud::Draw(int width, int height, const HudInfo& info) {
     // 날이 바뀔 때 : 검은 화면 + 가운데 큰 메모지에 Day N
     if (info.darkness > 0.0f) Rect(0, 0, (float)width, (float)height, BLACK, 0, info.darkness);
     if (info.note > 0.0f) DayNote(width * 0.5f, height * 0.5f, 620 * s, info.day, info.note);
+
+    // 게임 오버 : 화면을 검붉게 덮고 가운데에 큰 빨간 GAME OVER, 그 아래 설명, 잠시 뒤 다시 하기 안내
+    if (info.gameOver > 0.0f) {
+        float g = info.gameOver;
+        Rect(0, 0, (float)width, (float)height, GAME_OVER_BG, 0, 0.88f * g);
+        float titleY = height * 0.56f;
+        // 글자는 뒤늦게 떠오른다 (화면이 절반쯤 덮였을 때부터)
+        float textOpacity = glm::clamp(g * 2.0f - 0.6f, 0.0f, 1.0f);
+        Text(gameOverTitle_, width * 0.5f, titleY, textScale, GAME_OVER_RED, textOpacity);
+        Text(gameOverSub_, width * 0.5f, titleY - gameOverTitle_.height * textScale * 0.5f - 40 * s,
+             textScale, glm::vec3(0.85f), textOpacity);
+        if (info.gameOverHint > 0.0f)
+            Text(gameOverHint_, width * 0.5f, height * 0.22f, textScale, glm::vec3(1.0f), info.gameOverHint);
+    }
 
     glBindVertexArray(0);
     glDisable(GL_BLEND);
