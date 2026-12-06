@@ -162,6 +162,7 @@
     <ClCompile Include="Sanity.cpp" />
     <ClCompile Include="Hud.cpp" />
     <ClCompile Include="Day.cpp" />
+    <ClCompile Include="Bgm.cpp" />
     <ClCompile Include="Monitor.cpp" />
     <ClCompile Include="Paperwork.cpp" />
     <ClCompile Include="EntranceDoor.cpp" />
@@ -188,6 +189,8 @@
     <ClInclude Include="Sanity.h" />
     <ClInclude Include="Hud.h" />
     <ClInclude Include="Day.h" />
+    <ClInclude Include="Bgm.h" />
+    <ClInclude Include="miniaudio.h" />
     <ClInclude Include="Prompt.h" />
     <ClInclude Include="Monitor.h" />
     <ClInclude Include="Paperwork.h" />

@@ -48,6 +48,7 @@
 #include "Sanity.h"
 #include "Hud.h"
 #include "Day.h"
+#include "Bgm.h"
 #include "Monitor.h"
 #include "Paperwork.h"
 #include "EntranceDoor.h"
@@ -323,6 +324,9 @@ int main(int argc, char** argv) {
     OfficeMonitor monitor;
     monitor.Create();
     paperwork.Create();
+    // 배경음악 : 아직 타이틀 화면이 없으므로 게임 기본 곡을 바로 반복 재생 (확인용 스크린샷 실행은 조용히)
+    Bgm bgm;
+    if (autoShot.empty()) bgm.Play(Bgm::GAME);
     day.Start(autoShot.empty());    // 확인용 스크린샷은 Day 1 화면 없이 바로 찍는다
 
     glEnable(GL_DEPTH_TEST);
