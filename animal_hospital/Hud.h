@@ -4,7 +4,8 @@
 //    물체 옆 : 손이 닿는 거리의 상호작용 대상마다 E 표시 + 무엇인지 (사진 찍기, 문 열기, 약 이름 등)
 //    위쪽 가운데 : 오늘 날짜 (노란 메모지에 Day N, 항상)
 //    날이 바뀔 때 : 화면을 검게 덮고 가운데 큰 메모지에 Day N
-//    메뉴 화면 : 타이틀 (게임 시작 / 게임 종료), 게임 클리어 (플레이 타임 + 타이틀로 / 다시 시작 / 게임 종료)
+//    메뉴 화면 : 타이틀 (그림 두 장이 깜박이며 번갈아 + 손그림 버튼 게임 시작 / 설정 / 게임 종료, 설정 창),
+//               게임 클리어 (플레이 타임 + 타이틀로 / 다시 시작 / 게임 종료)
 //  그림은 resorce/ui.png 에서 잘라 쓴다. 직각 투영(glm::ortho)으로 화면 픽셀 좌표에 사각형을 그린다.
 // =====================================================================
 #pragma once
@@ -37,6 +38,10 @@ struct HudInfo {
     float menuFade = 1.0f;      // 메뉴 화면 불투명도 (0 ~ 1, 페이드 인)
     int selected = -1;          // 강조할 메뉴 버튼 (마우스를 올렸거나 키보드로 고른 것)
     float playTime = 0.0f;      // 게임 클리어 화면에 보여 줄 플레이 시간 (초)
+    float menuTime = 0.0f;      // 메뉴 화면이 뜬 뒤 지난 시간 (타이틀 그림 깜박임)
+    bool settings = false;      // 타이틀 위에 설정 창을 띄운다
+    int settingsSelected = 0;   // 설정 창에서 고른 것 (0 배경음악, 1 효과음, 2 돌아가기)
+    float musicVolume = 1.0f, effectsVolume = 1.0f;     // 설정 창 슬라이더 (0 ~ 1)
 };
 
 class Hud {
@@ -50,16 +55,24 @@ public:
     // 메뉴 버튼 : 개수와 화면 픽셀 위치 (x, y, 폭, 높이 : 왼쪽 아래 원점). main 에서 마우스 클릭 판정에 쓴다
     static int MenuButtonCount(HudMenu menu);
     static glm::vec4 MenuButton(HudMenu menu, int index, int width, int height);
+    // 설정 창 : 슬라이더 (0 배경음악, 1 효과음) 를 누르는 자리와 돌아가기 버튼 자리 (화면 픽셀, 왼쪽 아래 원점)
+    // 슬라이더 값 = (커서 x - x) / 폭
+    static glm::vec4 SettingsSlider(int index, int width, int height);
+    static glm::vec4 SettingsBack(int width, int height);
 
 private:
     // 화면 픽셀 좌표 (x, y) 에서 시작하는 w x h 사각형
     void Rect(float x, float y, float w, float h, const glm::vec3& color, GLuint tex = 0, float opacity = 1.0f);
     // 글자 : 가운데가 (cx, cy), 높이가 글자 텍스처 높이 x scale
-    void Text(const TextImage& t, float cx, float cy, float scale, const glm::vec3& color, float opacity = 1.0f);
+    void Text(const TextImage& t, float cx, float cy, float scale, const glm::vec3& color, float opacity = 1.0f,
+              const glm::vec3& outlineColor = glm::vec3(0.0f), float outlinePx = -1.0f);    // outlinePx : 텍스처 픽셀, 음수면 기본 두께
     // 찢어진 노란 메모지에 Day N : 가운데가 (cx, cy), 너비 noteW
     void DayNote(float cx, float cy, float noteW, int day, float opacity);
     // 타이틀 / 게임 클리어 화면 (배경 + 글자 + 버튼)
     void DrawMenu(int width, int height, const HudInfo& info);
+    // 타이틀 : 그림 두 장이 번갈아 깜박이는 배경 + 아래쪽 손그림 버튼, 설정 창이 열렸으면 그 위에 설정 창
+    void DrawTitle(int width, int height, const HudInfo& info);
+    void DrawSettings(int width, int height, const HudInfo& info);
 
     Shader shader_;
     glm::mat4 projection_{ 1.0f };
@@ -75,9 +88,15 @@ private:
     std::map<int, TextImage> popupText_;         // 깎인 양별 "-N" 글자 (처음 쓸 때 만든다)
     int lastSanity_ = -1;                        // 지난 프레임의 정신력
     TextImage gameOverTitle_, gameOverSub_, gameOverHint_;  // 게임 오버 화면 글자
-    TextImage titleName_, titleSub_, clearTitle_, clearSub_;  // 타이틀 / 게임 클리어 화면 글자
+    TextImage clearTitle_, clearSub_;            // 게임 클리어 화면 글자
     TextImage playTime_;                         // "플레이 타임  MM:SS"
     int shownPlayTime_ = -1;                     // playTime_ 에 그려 둔 초
-    std::vector<TextImage> titleButtons_, clearButtons_;   // 버튼 글자
+    std::vector<TextImage> clearButtons_;        // 게임 클리어 버튼 글자
     GLuint clock_ = 0;                           // resorce/clock.png
+    // 타이틀 : resorce/title/title1.png (그림자가 괴물), title2.png (평소). menu_ui.png 에서 잘라 낸 손그림
+    GLuint titleArt_[2] = {};
+    GLuint menuButtons_[4][2] = {};              // 게임 시작 / 설정 / 게임 종료 / 돌아가기 x (보통, 고름)
+    GLuint panel_ = 0, track_ = 0, fill_ = 0, knob_ = 0;   // 설정 창 종이, 슬라이더 줄 / 채움 / 손잡이
+    TextImage volumeText_[2];                    // 슬라이더 옆 "NN%" (손글씨)
+    int shownVolume_[2] = { -1, -1 };
 };

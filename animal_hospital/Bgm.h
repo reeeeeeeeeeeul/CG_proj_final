@@ -8,6 +8,12 @@
 #pragma once
 #include <string>
 
+// 설정 창의 소리 크기 (0 ~ 1, 처음엔 1). 각 소리의 기본 크기에 곱해진다
+void SetMusicVolume(float volume);      // 배경음악 (Bgm 전부)
+void SetEffectsVolume(float volume);    // 효과음 (Sfx 전부)
+float MusicVolume();
+float EffectsVolume();
+
 class Bgm {
 public:
     static constexpr const char* GAME = "sound/bgm.mp3";

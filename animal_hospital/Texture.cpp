@@ -348,11 +348,11 @@ std::vector<GLuint> LoadTextureRegions(const std::string& path, const std::vecto
     return out;
 }
 
-void MakeTextImage(TextImage& image, const std::wstring& text, int fontPx, int pad) {
+void MakeTextImage(TextImage& image, const std::wstring& text, int fontPx, int pad, const wchar_t* face, int weight) {
     // Windows GDI 로 흰 글자를 검은 바탕에 그린 뒤, 밝기를 알파로 쓴다
     HDC dc = CreateCompatibleDC(nullptr);
-    HFONT font = CreateFontW(-fontPx, 0, 0, 0, FW_HEAVY, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
-                             CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Malgun Gothic");
+    HFONT font = CreateFontW(-fontPx, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                             CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, face);
     HGDIOBJ oldFont = SelectObject(dc, font);
     SIZE size{};
     GetTextExtentPoint32W(dc, text.c_str(), (int)text.size(), &size);

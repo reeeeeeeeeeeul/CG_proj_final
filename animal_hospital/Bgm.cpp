@@ -7,32 +7,54 @@
 
 // 오디오 장치 하나를 Bgm 과 Sfx 가 같이 쓴다. 처음 쓸 때 열고 프로그램이 끝날 때 닫는다
 // (main 의 Bgm / Sfx 가 먼저 사라지므로 소리를 다 정리한 뒤에 닫힌다)
-static ma_engine* Engine() {
-    struct Holder {
-        ma_engine engine;
-        bool ok = false;
-        Holder() {
-            ok = ma_engine_init(nullptr, &engine) == MA_SUCCESS;
-            if (!ok) std::cerr << "[소리] 오디오 장치를 열 수 없습니다\n";
-        }
-        ~Holder() { if (ok) ma_engine_uninit(&engine); }
-    };
-    static Holder holder;
-    return holder.ok ? &holder.engine : nullptr;
+// 소리는 배경음악 / 효과음 두 묶음(sound group)에 넣어, 설정 창에서 묶음째 크기를 바꾼다
+struct AudioHolder {
+    ma_engine engine;
+    ma_sound_group music, effects;
+    bool ok = false;
+    AudioHolder() {
+        ok = ma_engine_init(nullptr, &engine) == MA_SUCCESS;
+        if (!ok) { std::cerr << "[소리] 오디오 장치를 열 수 없습니다\n"; return; }
+        ma_sound_group_init(&engine, 0, nullptr, &music);
+        ma_sound_group_init(&engine, 0, nullptr, &effects);
+    }
+    ~AudioHolder() {
+        if (!ok) return;
+        ma_sound_group_uninit(&music);
+        ma_sound_group_uninit(&effects);
+        ma_engine_uninit(&engine);
+    }
+};
+static AudioHolder* Audio() {
+    static AudioHolder holder;
+    return holder.ok ? &holder : nullptr;
 }
+static float musicVolume = 1.0f, effectsVolume = 1.0f;
 
-// 파일을 찾아 소리를 만든다. stream 이면 한 번에 다 풀지 않고 재생하면서 조금씩 읽는다 (긴 곡),
-// 아니면 처음에 다 풀어 둔다 (반복 구간을 정할 때)
-static ma_sound* LoadSound(const std::string& relPath, bool stream = true) {
-    ma_engine* engine = Engine();
-    if (!engine) return nullptr;
+void SetMusicVolume(float volume) {
+    musicVolume = volume < 0.0f ? 0.0f : volume > 1.0f ? 1.0f : volume;
+    if (AudioHolder* a = Audio()) ma_sound_group_set_volume(&a->music, musicVolume);
+}
+void SetEffectsVolume(float volume) {
+    effectsVolume = volume < 0.0f ? 0.0f : volume > 1.0f ? 1.0f : volume;
+    if (AudioHolder* a = Audio()) ma_sound_group_set_volume(&a->effects, effectsVolume);
+}
+float MusicVolume() { return musicVolume; }
+float EffectsVolume() { return effectsVolume; }
+
+// 파일을 찾아 소리를 만든다 (music : 배경음악 묶음, 아니면 효과음 묶음).
+// stream 이면 한 번에 다 풀지 않고 재생하면서 조금씩 읽는다 (긴 곡), 아니면 처음에 다 풀어 둔다 (반복 구간을 정할 때)
+static ma_sound* LoadSound(const std::string& relPath, bool music, bool stream = true) {
+    AudioHolder* audio = Audio();
+    if (!audio) return nullptr;
     std::string path = FindAsset(relPath);
     if (path.empty()) {
         std::cerr << "[소리] 파일을 찾을 수 없습니다: " << relPath << "\n";
         return nullptr;
     }
     ma_sound* sound = new ma_sound;
-    if (ma_sound_init_from_file(engine, path.c_str(), stream ? MA_SOUND_FLAG_STREAM : MA_SOUND_FLAG_DECODE, nullptr, nullptr, sound) != MA_SUCCESS) {
+    if (ma_sound_init_from_file(&audio->engine, path.c_str(), stream ? MA_SOUND_FLAG_STREAM : MA_SOUND_FLAG_DECODE,
+                                music ? &audio->music : &audio->effects, nullptr, sound) != MA_SUCCESS) {
         std::cerr << "[소리] 불러올 수 없습니다: " << path << "\n";
         delete sound;
         return nullptr;
@@ -53,7 +75,7 @@ Bgm::~Bgm() { Stop(); }
 bool Bgm::Play(const std::string& relPath) {
     if (sound_ && current_ == relPath) return true;
     Stop();
-    ma_sound* sound = LoadSound(relPath);
+    ma_sound* sound = LoadSound(relPath, true);
     if (!sound) return false;
     ma_sound_set_looping(sound, MA_TRUE);
     ma_sound_set_volume(sound, volume_);
@@ -85,7 +107,7 @@ Sfx::~Sfx() { FreeSound(sound_); }
 
 bool Sfx::Load(const std::string& relPath, float volume, bool loop, float loopSeconds) {
     FreeSound(sound_);
-    ma_sound* sound = LoadSound(relPath, loopSeconds <= 0.0f);
+    ma_sound* sound = LoadSound(relPath, false, loopSeconds <= 0.0f);
     if (!sound) return false;
     ma_sound_set_volume(sound, volume);
     ma_sound_set_looping(sound, loop ? MA_TRUE : MA_FALSE);

@@ -114,6 +114,11 @@ int menuSelected = 0;                  // 강조된 버튼 (마우스를 올리�
 int menuPressed = -1;                  // 이번 프레임에 누른 버튼 (-1 = 없음). 메인 루프에서 처리한다
 float playTime = 0.0f;                 // 게임 시작부터 흐른 시간 (게임 클리어 화면에 보여 준다)
 GLFWwindow* mainWindow = nullptr;
+// 타이틀의 설정 창 : 배경음악 / 효과음 크기 슬라이더와 돌아가기 버튼
+bool settingsOpen = false;
+int settingsSelected = 0;              // 0 배경음악, 1 효과음, 2 돌아가기 (↑↓ 로 고르고 ←→ 로 조절)
+int draggingSlider = -1;               // 마우스로 끌고 있는 슬라이더 (-1 = 없음)
+const float VOLUME_STEP = 0.1f;        // ←→ 한 번에 바뀌는 크기
 HudMenu CurrentMenu() {
     if (gameScreen == GameScreen::Title) return HudMenu::Title;
     if (gameScreen == GameScreen::Clear) return HudMenu::Clear;
@@ -168,6 +173,8 @@ void SetScreen(GameScreen screen) {
     menuTime = 0.0f;
     menuSelected = 0;
     menuPressed = -1;
+    settingsOpen = false;
+    draggingSlider = -1;
     bool menu = screen != GameScreen::Playing;
     if (mainWindow) glfwSetInputMode(mainWindow, GLFW_CURSOR, menu ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_DISABLED);
     firstMouse = true;
@@ -187,17 +194,74 @@ int MenuButtonAt(GLFWwindow* window, double x, double y) {
     return -1;
 }
 
+// 커서 위치(창 좌표) → HUD 픽셀 좌표 (왼쪽 아래 원점)
+glm::vec2 CursorToHud(GLFWwindow* window, double x, double y) {
+    int ww = 1, wh = 1;
+    glfwGetWindowSize(window, &ww, &wh);
+    return glm::vec2((float)x * winW / std::max(ww, 1), winH - (float)y * winH / std::max(wh, 1));
+}
+
+bool Inside(const glm::vec4& r, const glm::vec2& p) {
+    return p.x >= r.x && p.x <= r.x + r.z && p.y >= r.y && p.y <= r.y + r.w;
+}
+
+// 설정 창 : 커서 아래 항목 (0 배경음악 슬라이더, 1 효과음 슬라이더, 2 돌아가기, 없으면 -1)
+int SettingsItemAt(GLFWwindow* window, double x, double y) {
+    glm::vec2 p = CursorToHud(window, x, y);
+    for (int i = 0; i < 2; ++i)
+        if (Inside(Hud::SettingsSlider(i, winW, winH), p)) return i;
+    if (Inside(Hud::SettingsBack(winW, winH), p)) return 2;
+    return -1;
+}
+
+void SetVolume(int slider, float volume) {
+    if (slider == 0) SetMusicVolume(volume);
+    else SetEffectsVolume(volume);
+}
+float Volume(int slider) { return slider == 0 ? MusicVolume() : EffectsVolume(); }
+
+// 슬라이더를 커서 x 위치의 값으로 (5% 단위)
+void DragSlider(GLFWwindow* window, int slider, double x, double y) {
+    glm::vec4 r = Hud::SettingsSlider(slider, winW, winH);
+    float v = (CursorToHud(window, x, y).x - r.x) / r.z;
+    SetVolume(slider, std::round(glm::clamp(v, 0.0f, 1.0f) * 20.0f) / 20.0f);
+}
+
+void CloseSettings() {
+    settingsOpen = false;
+    draggingSlider = -1;
+    menuSelected = 1;          // 설정 버튼에 돌아온다
+    if (uiSounds) uiSounds->click.Play();
+}
+
 // ---------------------------------------------------------------------
 //  콜백
 // ---------------------------------------------------------------------
 void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     if (action != GLFW_PRESS) return;
     // 메뉴 화면 : ↑↓ (W S) 로 고르고 Enter (Space, E) 로 누른다
+    // 설정 창 : ↑↓ 로 고르고 ←→ 로 크기 조절, Enter 는 돌아가기, ESC 로 닫는다
+    if (settingsOpen) {
+        bool left = key == GLFW_KEY_LEFT || key == GLFW_KEY_A, right = key == GLFW_KEY_RIGHT || key == GLFW_KEY_D;
+        bool enter = key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER || key == GLFW_KEY_SPACE || key == GLFW_KEY_E;
+        if (key == GLFW_KEY_ESCAPE) CloseSettings();
+        else if (key == GLFW_KEY_UP || key == GLFW_KEY_W) settingsSelected = (settingsSelected + 2) % 3;
+        else if (key == GLFW_KEY_DOWN || key == GLFW_KEY_S) settingsSelected = (settingsSelected + 1) % 3;
+        else if ((left || right) && settingsSelected < 2) {
+            SetVolume(settingsSelected, Volume(settingsSelected) + (right ? VOLUME_STEP : -VOLUME_STEP));
+            if (settingsSelected == 1 && uiSounds) uiSounds->click.Play();     // 바뀐 효과음 크기를 들려준다
+        }
+        else if (enter && settingsSelected == 2) CloseSettings();
+        return;
+    }
     if (gameScreen != GameScreen::Playing) {
         int count = Hud::MenuButtonCount(CurrentMenu());
         if (key == GLFW_KEY_ESCAPE) glfwSetWindowShouldClose(window, GLFW_TRUE);
-        else if (key == GLFW_KEY_UP || key == GLFW_KEY_W) menuSelected = (menuSelected + count - 1) % count;
-        else if (key == GLFW_KEY_DOWN || key == GLFW_KEY_S) menuSelected = (menuSelected + 1) % count;
+        // 타이틀 버튼은 가로로, 게임 클리어 버튼은 세로로 놓여 있다 (둘 다 ↑↓ ←→ 로 고른다)
+        else if (key == GLFW_KEY_UP || key == GLFW_KEY_W || key == GLFW_KEY_LEFT || key == GLFW_KEY_A)
+            menuSelected = (menuSelected + count - 1) % count;
+        else if (key == GLFW_KEY_DOWN || key == GLFW_KEY_S || key == GLFW_KEY_RIGHT || key == GLFW_KEY_D)
+            menuSelected = (menuSelected + 1) % count;
         else if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER || key == GLFW_KEY_SPACE || key == GLFW_KEY_E)
             menuPressed = menuSelected;
         return;
@@ -292,6 +356,14 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
 
 void CursorPosCallback(GLFWwindow* window, double x, double y) {
     // 메뉴 화면 : 시점은 그대로 두고, 커서가 올라간 버튼을 강조한다
+    if (settingsOpen) {
+        if (draggingSlider >= 0) DragSlider(window, draggingSlider, x, y);
+        else {
+            int hovered = SettingsItemAt(window, x, y);
+            if (hovered >= 0) settingsSelected = hovered;
+        }
+        return;
+    }
     if (gameScreen != GameScreen::Playing) {
         int hovered = MenuButtonAt(window, x, y);
         if (hovered >= 0) menuSelected = hovered;
@@ -304,9 +376,26 @@ void CursorPosCallback(GLFWwindow* window, double x, double y) {
 }
 
 void MouseButtonCallback(GLFWwindow* window, int button, int action, int) {
-    if (gameScreen == GameScreen::Playing || button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) return;
+    if (gameScreen == GameScreen::Playing || button != GLFW_MOUSE_BUTTON_LEFT) return;
     double x, y;
     glfwGetCursorPos(window, &x, &y);
+    // 설정 창 : 슬라이더를 누르면 그 자리 값으로 바꾸고 놓을 때까지 끈다. 효과음은 놓을 때 크기를 들려준다
+    if (settingsOpen) {
+        if (action == GLFW_RELEASE) {
+            if (draggingSlider == 1 && uiSounds) uiSounds->click.Play();
+            draggingSlider = -1;
+            return;
+        }
+        if (action != GLFW_PRESS) return;
+        int item = SettingsItemAt(window, x, y);
+        if (item == 2) CloseSettings();
+        else if (item >= 0) {
+            settingsSelected = draggingSlider = item;
+            DragSlider(window, item, x, y);
+        }
+        return;
+    }
+    if (action != GLFW_PRESS) return;
     int clicked = MenuButtonAt(window, x, y);
     if (clicked >= 0) menuPressed = clicked;
 }
@@ -515,14 +604,19 @@ int main(int argc, char** argv) {
         bool gameOver = gameOverTime >= 0.0f;
         if (gameOver) gameOverTime += dt;
 
-        // 메뉴 버튼 : 타이틀 (게임 시작 / 게임 종료), 게임 클리어 (타이틀로 / 다시 시작 / 게임 종료)
+        // 메뉴 버튼 : 타이틀 (게임 시작 / 설정 / 게임 종료), 게임 클리어 (타이틀로 / 다시 시작 / 게임 종료)
         if (menuPressed >= 0) {
             int pressed = menuPressed;
             menuPressed = -1;
             ui.click.Play();
             bool start = gameScreen == GameScreen::Title ? pressed == 0 : pressed == 1;
             bool toTitle = gameScreen == GameScreen::Clear && pressed == 0;
+            bool settings = gameScreen == GameScreen::Title && pressed == 1;
             if (start) restartRequested = true;
+            else if (settings) {
+                settingsOpen = true;
+                settingsSelected = 0;
+            }
             else if (toTitle) {
                 // 타이틀로 : 게임을 처음 상태로 되돌려 두고 타이틀 곡을 튼다
                 gameOverTime = -1.0f;
@@ -659,6 +753,11 @@ int main(int argc, char** argv) {
         info.menu = CurrentMenu();
         info.menuFade = gameScreen == GameScreen::Title ? 1.0f : glm::clamp(menuTime / MENU_FADE, 0.0f, 1.0f);
         info.selected = menuSelected;
+        info.menuTime = menuTime;
+        info.settings = settingsOpen;
+        info.settingsSelected = settingsSelected;
+        info.musicVolume = MusicVolume();
+        info.effectsVolume = EffectsVolume();
         info.playTime = playTime;
         hud.Draw(winW, winH, info);
 
