@@ -36,7 +36,7 @@ public:
     static constexpr const char* HEAL = "sound/heal.wav";                   // 치료 완료
     static constexpr const char* DOOR_OPEN = "sound/door_open.mp3";         // 문 여닫기
     static constexpr const char* PRINTER = "sound/printer.mp3";             // 프린터 출력
-    static constexpr int FOOTSTEP_COUNT = 4;                                // sound/footstep1~4.wav (번갈아 쓴다)
+    static constexpr int FOOTSTEP_COUNT = 9;                                // sound/walk/sound_0~8.wav (무작위로 골라 쓴다)
 
     ~Sfx();
     // 실패하면 false (그 뒤 Play 는 아무 일도 안 한다). loop 면 Stop 할 때까지 반복
@@ -45,6 +45,7 @@ public:
     void Play(float startSeconds = 0.0f);   // startSeconds 초 지점부터 재생 (앞쪽 무음을 건너뛸 때)
     void Stop();
     bool Playing() const;
+    void SetPitch(float pitch);         // 1 = 원래 높이, 1 보다 작으면 낮고 느리게
 
 private:
     void* sound_ = nullptr;             // ma_sound

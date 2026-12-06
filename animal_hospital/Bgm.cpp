@@ -112,6 +112,10 @@ void Sfx::Stop() {
     if (sound_) ma_sound_stop((ma_sound*)sound_);
 }
 
+void Sfx::SetPitch(float pitch) {
+    if (sound_) ma_sound_set_pitch((ma_sound*)sound_, pitch);
+}
+
 bool Sfx::Playing() const {
     return sound_ && ma_sound_is_playing((ma_sound*)sound_);
 }
