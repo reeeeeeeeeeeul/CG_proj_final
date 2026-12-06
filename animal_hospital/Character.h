@@ -85,7 +85,9 @@ private:
         Walker body;
         int ward = 0;                   // 병실 번호 (0 ~ 3)
         bool mimic = false;
-        int need = 0;                   // 치료에 필요한 아이템 (Items::Color)
+        int needCount = 1;              // 치료에 필요한 약 수 (1 ~ 2)
+        int need[2] = {};               // 필요한 약 (Items::Color, 서로 다름)
+        bool given[2] = {};             // 그 약을 이미 썼는지
         bool treated = false;           // 치료 완료
         float effectTimer = 0.0f;       // 다음 이펙트가 나올 때까지 남은 시간
         float lie = 0.0f;               // 0 = 서 있음, 1 = 침대에 누움

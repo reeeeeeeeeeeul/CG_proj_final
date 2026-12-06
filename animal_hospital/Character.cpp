@@ -57,6 +57,7 @@ static const float DOOR_OPEN_DIST = 8.0f;      // 문까지 이 거리 안에 �
 static const glm::vec2 SCREEN_SIZE(8.6f, 5.6f);
 static const float SCREEN_ITEM = 4.4f;
 static const float SCREEN_DONE = 4.8f;
+static const float SCREEN_ITEM2 = 3.6f, SCREEN_ITEM2_X = 2.1f;   // 약 2개일 때 크기, 가운데에서 좌우로 떨어진 거리
 static const glm::vec3 SCREEN_COLOR(0.03f, 0.06f, 0.10f);   // 꺼진 듯 어두운 화면 바탕
 static const GLuint SCREEN_ID = 3000;                       // 아웃라인용 물체 번호 (+ 병실 번호)
 static const GLuint SCREEN_CONTENT_ID = 3100;
@@ -274,7 +275,10 @@ bool Character::Admit() {
     Patient p;
     p.ward = free[0];
     p.mimic = mimic_;
-    p.need = rand() % Items::COLOR_COUNT;     // 모니터에 띄울 (치료에 필요한) 아이템
+    // 모니터에 띄울 (치료에 필요한) 약 : 1개 또는 2개, 종류는 무작위 (2개면 서로 다른 약)
+    p.needCount = 1 + rand() % 2;
+    p.need[0] = rand() % Items::COLOR_COUNT;
+    do p.need[1] = rand() % Items::COLOR_COUNT; while (p.need[1] == p.need[0]);
     p.body = guest_;
     const Ward& w = WARDS[p.ward];
 
@@ -444,12 +448,21 @@ bool Character::TryTreat(const Camera& camera, Items& items) {
         std::cout << "[치료] 병실 " << p.ward + 1 << " 환자는 아직 진단이 끝나지 않았습니다\n";
         return true;
     }
-    if (items.HeldColor() == p.need) {
-        p.treated = true;
+    // 손에 든 약이 아직 쓰지 않은 필요한 약이면 쓴다. 필요한 약을 모두 쓰면 치료 완료
+    int held = items.HeldColor();
+    for (int k = 0; k < p.needCount; ++k) {
+        if (p.given[k] || p.need[k] != held) continue;
+        p.given[k] = true;
         items.DropHeld();
-        std::cout << "[치료] 병실 " << p.ward + 1 << " 치료 완료\n";
+        bool all = true;
+        for (int j = 0; j < p.needCount; ++j) all = all && p.given[j];
+        p.treated = all;
+        std::cout << "[치료] 병실 " << p.ward + 1 << (all ? " 치료 완료\n" : " 약 하나 사용, 남은 약이 있습니다\n");
+        return true;
     }
-    else std::cout << "[치료] 병실 " << p.ward + 1 << " 환자에게 필요한 아이템 : " << NAMES[p.need] << "\n";
+    std::cout << "[치료] 병실 " << p.ward + 1 << " 환자에게 필요한 아이템 :";
+    for (int k = 0; k < p.needCount; ++k) if (!p.given[k]) std::cout << " " << NAMES[p.need[k]];
+    std::cout << "\n";
     return true;
 }
 
@@ -595,24 +608,30 @@ void Character::DrawMonitors(const Shader& shader, const Items& items) const {
         glDrawArrays(GL_TRIANGLES, 0, 6);
 
         // 그 앞에 약 그림 / 치료 완료 그림 (투명한 부분은 버린다)
-        glm::mat4 m = glm::translate(base, glm::vec3(0.0f, 0.0f, 0.03f));
+        shader.SetInt("useTexture", 1);
+        shader.SetInt("cutout", 1);
+        glVertexAttribI4ui(3, SCREEN_CONTENT_ID + p.ward, 0, 0, 0);
+        glm::mat4 front = glm::translate(base, glm::vec3(0.0f, 0.0f, 0.03f));
         if (p.treated) {
             if (!doneTex_) continue;
-            m = glm::scale(m, glm::vec3(SCREEN_DONE, SCREEN_DONE, 1.0f));
             shader.SetVec3("Kd", glm::vec3(1.0f));
+            shader.SetMat4("model", glm::scale(front, glm::vec3(SCREEN_DONE, SCREEN_DONE, 1.0f)));
             glBindTexture(GL_TEXTURE_2D, doneTex_);
+            glDrawArrays(GL_TRIANGLES, 0, 6);
         }
         else {
             if (p.diagnose < DIAGNOSE_TIME) continue;     // 진단이 끝나야 필요한 약이 뜬다
-            m = glm::scale(m, glm::vec3(SCREEN_ITEM, SCREEN_ITEM, 1.0f));
-            shader.SetVec3("Kd", glm::vec3(1.0f));
-            glBindTexture(GL_TEXTURE_2D, items.Texture(p.need));
+            // 약이 2개면 작게 줄여 좌우로 나란히. 이미 쓴 약은 어둡게
+            float size = p.needCount == 1 ? SCREEN_ITEM : SCREEN_ITEM2;
+            for (int k = 0; k < p.needCount; ++k) {
+                float x = p.needCount == 1 ? 0.0f : (k == 0 ? -SCREEN_ITEM2_X : SCREEN_ITEM2_X);
+                glm::mat4 m = glm::translate(front, glm::vec3(x, 0.0f, 0.0f));
+                shader.SetVec3("Kd", glm::vec3(p.given[k] ? 0.25f : 1.0f));
+                shader.SetMat4("model", glm::scale(m, glm::vec3(size, size, 1.0f)));
+                glBindTexture(GL_TEXTURE_2D, items.Texture(p.need[k]));
+                glDrawArrays(GL_TRIANGLES, 0, 6);
+            }
         }
-        shader.SetInt("useTexture", 1);
-        shader.SetInt("cutout", 1);
-        shader.SetMat4("model", m);
-        glVertexAttribI4ui(3, SCREEN_CONTENT_ID + p.ward, 0, 0, 0);
-        glDrawArrays(GL_TRIANGLES, 0, 6);
     }
 
     glBindVertexArray(0);
