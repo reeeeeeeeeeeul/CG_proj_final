@@ -1,7 +1,9 @@
 // =====================================================================
-//  Bgm.h : 배경음악 (miniaudio.h)
-//  Play() 로 음악 파일 하나를 반복 재생한다. 다른 파일을 Play 하면 그 곡으로 바뀐다.
-//  지금은 게임 기본 곡(sound/bgm.mp3)만 쓴다. 타이틀이 생기면 sound/title_bgm.wav 를 Play 하면 된다.
+//  Bgm.h : 배경음악과 효과음 (miniaudio.h)
+//  Bgm : 음악 파일 하나를 반복 재생한다. 다른 파일을 Play 하면 그 곡으로 바뀐다.
+//        지금은 게임 기본 곡(sound/bgm.mp3)만 쓴다. 타이틀이 생기면 sound/title_bgm.wav 를 Play 하면 된다.
+//  Sfx : 효과음 하나. Play 하면 처음부터 틀고, Stop 하면 멈춘다 (긴 소리를 필요한 동안만 틀 때)
+//  두 클래스는 오디오 장치(ma_engine) 하나를 같이 쓴다.
 // =====================================================================
 #pragma once
 #include <string>
@@ -18,10 +20,23 @@ public:
     void SetVolume(float volume);       // 0 ~ 1
 
 private:
-    bool InitEngine();
-
-    void* engine_ = nullptr;            // ma_engine (miniaudio.h 를 헤더에 넣지 않으려고 void*)
-    void* sound_ = nullptr;             // ma_sound
+    void* sound_ = nullptr;             // ma_sound (miniaudio.h 를 헤더에 넣지 않으려고 void*)
     std::string current_;
     float volume_ = 0.2f;
+};
+
+class Sfx {
+public:
+    static constexpr const char* COMPUTER_LOADING = "sound/computer_loading.mp3";
+    static constexpr const char* SIREN = "sound/siren.mp3";
+
+    ~Sfx();
+    // 실패하면 false (그 뒤 Play 는 아무 일도 안 한다). loop 면 Stop 할 때까지 반복
+    bool Load(const std::string& relPath, float volume, bool loop = false);
+    void Play();                        // 처음부터 재생
+    void Stop();
+    bool Playing() const;
+
+private:
+    void* sound_ = nullptr;             // ma_sound
 };

@@ -77,7 +77,7 @@ bool Shutter::ButtonInReach(const Camera& camera) const {
 void Shutter::AddPrompts(const Camera& camera, std::vector<Prompt>& out) const {
     const glm::vec3& eye = camera.position;
     if (eye.x > -9.1f || eye.x < -37.0f || eye.z < -67.9f || eye.z > -45.7f) return;
-    if (!closing_ && glm::length(BUTTON - eye) < BUTTON_REACH) out.push_back({ BUTTON, L"셔터 내리기" });   // 이미 내렸으면 표시하지 않는다
+    if (glm::length(BUTTON - eye) < BUTTON_REACH) out.push_back({ BUTTON, closing_ ? L"셔터 올리기" : L"셔터 내리기" });
 }
 
 bool Shutter::Close() {

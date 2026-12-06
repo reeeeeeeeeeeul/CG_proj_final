@@ -26,6 +26,7 @@ public:
     // 프린터에서 나온 서류를 집는다. 집을 서류가 없으면 false
     bool PickUp();
     bool Holding() const { return state_ == State::Held; }
+    bool Loading() const { return state_ == State::Loading; }     // 컴퓨터 로딩바가 차는 중
     // 서류를 쓰거나(입원) 버린다 (손님이 바뀌거나 다음 날)
     void Reset() { state_ = State::Idle; time_ = 0.0f; }
 

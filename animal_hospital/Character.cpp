@@ -341,7 +341,7 @@ bool Character::Walk(Walker& w, float dt, bool turn) {
     return ++w.next >= (int)w.path.size();
 }
 
-bool Character::Update(float dt, DoorSystem& doors) {
+bool Character::Update(float dt, DoorSystem& doors, bool windowOpen) {
     // 진단 중인 컴퓨터의 로딩바를 채운다
     for (auto& p : patients_)
         if (p.diagnose >= 0.0f && p.diagnose < DIAGNOSE_TIME) {
@@ -400,7 +400,7 @@ bool Character::Update(float dt, DoorSystem& doors) {
     // 창으로 오는 / 나가는 손님
     if (state_ == State::Gone) {
         goneTime_ += dt;
-        if (goneTime_ < NEXT_DELAY || WardsFull()) return false;
+        if (goneTime_ < NEXT_DELAY || WardsFull() || !windowOpen) return false;
         Spawn();
         return true;
     }
@@ -532,6 +532,12 @@ void Character::DrawComputers(const Shader& shader) const {
     glBindVertexArray(0);
     shader.SetInt("useTexture", 0);
     shader.SetInt("emissive", 0);
+}
+
+bool Character::Diagnosing() const {
+    for (const auto& p : patients_)
+        if (p.diagnose >= 0.0f && p.diagnose < DIAGNOSE_TIME) return true;
+    return false;
 }
 
 bool Character::AllTreated() const {

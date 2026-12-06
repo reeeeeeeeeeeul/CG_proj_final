@@ -81,6 +81,8 @@ bool hasCharacter = false;
 Shutter shutter;
 Sanity sanity;
 const int MIMIC_PENALTY = 30;          // 미믹을 들이려 했을 때 정신력 감소
+const float LOADING_VOLUME = 0.6f;    // 컴퓨터 로딩음 크기 (0 ~ 1)
+const float SIREN_VOLUME = 0.5f;      // 셔터를 내렸을 때 사이렌 크기 (0 ~ 1)
 const int WRONG_REJECT_PENALTY = 30;   // 정상 손님을 내쫓았을 때 정신력 감소
 const float ENTRANCE_OPEN_DIST = 8.0f;  // 손님이 정문에서 이 거리 안이면 유리문을 연다
 const glm::vec3 NIGHT_SKY(0.015f, 0.02f, 0.045f);   // 건물 밖 (밤하늘)
@@ -165,7 +167,9 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
         }
         else if (shutter.ButtonInReach(camera)) {
             std::cout << "[버튼] 눌림\n";
-            if (hasCharacter && shutter.Close()) {
+            // 내려가 있으면 다시 올린다 (다음 손님은 셔터가 올라간 뒤에 온다)
+            if (shutter.IsDown()) shutter.Open();
+            else if (hasCharacter && shutter.Close()) {
                 bool normal = !character.IsMimic();
                 if (character.Leave()) {
                     paperwork.Reset();      // 내쫓은 손님의 서류는 버린다
@@ -327,6 +331,11 @@ int main(int argc, char** argv) {
     // 배경음악 : 아직 타이틀 화면이 없으므로 게임 기본 곡을 바로 반복 재생 (확인용 스크린샷 실행은 조용히)
     Bgm bgm;
     if (autoShot.empty()) bgm.Play(Bgm::GAME);
+    // 컴퓨터 로딩음 : 서류 출력 / 진단 로딩바가 차는 동안만 튼다
+    Sfx loadingSound;
+    if (autoShot.empty()) loadingSound.Load(Sfx::COMPUTER_LOADING, LOADING_VOLUME);
+    Sfx siren;
+    if (autoShot.empty()) siren.Load(Sfx::SIREN, SIREN_VOLUME, true);
     day.Start(autoShot.empty());    // 확인용 스크린샷은 Day 1 화면 없이 바로 찍는다
 
     glEnable(GL_DEPTH_TEST);
@@ -356,12 +365,17 @@ int main(int argc, char** argv) {
         if (day.Update(dt, hasCharacter && character.AllTreated())) StartNewDay();
         if (!day.Busy()) camera.Update(window, dt, &world);     // 화면이 바뀌는 중에는 움직이지 않는다
         doors.Update(dt, model, world, camera);
-        // 새 손님이 들어오기 시작하면 셔터를 다시 올린다
-        if (hasCharacter && character.Update(dt, doors)) {
-            shutter.Open();
-            paperwork.Reset();
-        }
+        // 셔터가 내려가 있는 동안은 다음 손님이 오지 않는다 (플레이어가 버튼으로 다시 올린다)
+        if (hasCharacter && character.Update(dt, doors, shutter.IsUp())) paperwork.Reset();
+        // 사이렌 : 셔터가 내려가 있는 동안 반복
+        if (shutter.IsDown() && !siren.Playing()) siren.Play();
+        if (!shutter.IsDown() && siren.Playing()) siren.Stop();
         paperwork.Update(dt);
+        {
+            bool loading = paperwork.Loading() || (hasCharacter && character.Diagnosing());
+            if (loading && !loadingSound.Playing()) loadingSound.Play();
+            if (!loading && loadingSound.Playing()) loadingSound.Stop();
+        }
         entrance.Update(dt, hasCharacter && character.GuestNear(EntranceDoor::Center(), ENTRANCE_OPEN_DIST));
         bool idReady = hasCharacter && character.IdSubmitted();
         photo.SetIdReady(idReady);

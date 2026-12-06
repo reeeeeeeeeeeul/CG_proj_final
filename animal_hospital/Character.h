@@ -20,7 +20,8 @@ public:
     bool Create();      // (모니터에 띄울 치료 완료 그림 success.png 도 불러온다)
     // 새 손님이 막 들어오기 시작한 프레임에 true 를 돌려준다
     // 병실로 가는 환자는 병실 문 앞에서 doors 로 문을 열고, 침대에 누우면 닫는다
-    bool Update(float dt, DoorSystem& doors);
+    // windowOpen : 접수 창 셔터가 올라가 있는지 (내려가 있으면 다음 손님이 오지 않고 기다린다)
+    bool Update(float dt, DoorSystem& doors, bool windowOpen = true);
     void Draw(const Shader& shader);
     // 누운 환자 머리 위 모니터 : 필요한 약 그림, 치료가 끝나면 치료 완료 그림 (success.png)
     void DrawMonitors(const Shader& shader, const Items& items) const;
@@ -38,6 +39,7 @@ public:
 
     // 환자 4명(미믹 포함)을 모두 받고, 병실의 환자를 모두 치료했는지 (하루 끝)
     bool AllTreated() const;
+    bool Diagnosing() const;            // 침대 옆 컴퓨터 중 하나라도 진단 로딩바가 차는 중인지
     // 아직 받아야 할 환자 수 (4 - 병실에 들어간 환자 - 미믹)
     int RemainingPatients() const;
     // 다음 날 : 환자와 손님을 모두 비우고 처음부터 다시 받는다

@@ -1,6 +1,6 @@
 // =====================================================================
 //  Shutter.h : 접수 창의 셔터 + 접수실 안쪽 벽의 버튼
-//  버튼(모델의 "Cube" 오브젝트)을 E 키로 누르면 셔터가 내려간다.
+//  버튼(모델의 "Cube" 오브젝트)을 E 키로 누르면 셔터가 내려가고, 한 번 더 누르면 올라간다.
 // =====================================================================
 #pragma once
 #include "GLHeaders.h"
@@ -23,6 +23,7 @@ public:
     bool Close();
     void Open();                    // 셔터를 올린다
     bool IsDown() const { return closing_; }   // 내려가는 중이거나 내려가 있는지
+    bool IsUp() const { return !closing_ && down_ <= 0.0f; }   // 완전히 올라가 있는지
 
 private:
     GLuint vao_ = 0, vbo_ = 0;
