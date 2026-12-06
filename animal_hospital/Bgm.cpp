@@ -69,6 +69,12 @@ void Bgm::Stop() {
     current_.clear();
 }
 
+void Bgm::SetPaused(bool paused) {
+    if (!sound_) return;
+    if (paused) ma_sound_stop((ma_sound*)sound_);       // stop 은 재생 위치를 그대로 둔다
+    else ma_sound_start((ma_sound*)sound_);
+}
+
 void Bgm::SetVolume(float volume) {
     volume_ = volume;
     if (sound_) ma_sound_set_volume((ma_sound*)sound_, volume_);

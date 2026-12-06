@@ -39,6 +39,7 @@ public:
 
     // 환자 4명(미믹 포함)을 모두 받고, 병실의 환자를 모두 치료했는지 (하루 끝)
     bool AllTreated() const;
+    int TreatedCount() const;           // 치료를 마친 환자 수
     bool Diagnosing() const;            // 침대 옆 컴퓨터 중 하나라도 진단 로딩바가 차는 중인지
     // 아직 받아야 할 환자 수 (4 - 병실에 들어간 환자 - 미믹)
     int RemainingPatients() const;

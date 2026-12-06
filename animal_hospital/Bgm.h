@@ -18,6 +18,7 @@ public:
     bool Play(const std::string& relPath);
     void Stop();
     void SetVolume(float volume);       // 0 ~ 1
+    void SetPaused(bool paused);        // 잠시 멈춤 / 멈춘 곳부터 다시 재생
 
 private:
     void* sound_ = nullptr;             // ma_sound (miniaudio.h 를 헤더에 넣지 않으려고 void*)
@@ -29,6 +30,10 @@ class Sfx {
 public:
     static constexpr const char* COMPUTER_LOADING = "sound/computer_loading.mp3";
     static constexpr const char* SIREN = "sound/siren.mp3";
+    static constexpr const char* CLICK = "sound/click.wav";                 // 평소 상호작용
+    static constexpr const char* COMPUTER_CLICK = "sound/computer_click.wav";   // 컴퓨터 조작
+    static constexpr const char* CAMERA_CLICK = "sound/camera_click.mp3";   // 사진 찍기
+    static constexpr const char* HEAL = "sound/heal.wav";                   // 치료 완료
 
     ~Sfx();
     // 실패하면 false (그 뒤 Play 는 아무 일도 안 한다). loop 면 Stop 할 때까지 반복

@@ -540,6 +540,12 @@ bool Character::Diagnosing() const {
     return false;
 }
 
+int Character::TreatedCount() const {
+    int n = 0;
+    for (const auto& p : patients_) n += p.treated;
+    return n;
+}
+
 bool Character::AllTreated() const {
     if (!WardsFull()) return false;
     for (const auto& p : patients_) if (!p.treated) return false;

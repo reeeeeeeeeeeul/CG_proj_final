@@ -82,6 +82,7 @@ Shutter shutter;
 Sanity sanity;
 const int MIMIC_PENALTY = 30;          // 미믹을 들이려 했을 때 정신력 감소
 const float LOADING_VOLUME = 0.6f;    // 컴퓨터 로딩음 크기 (0 ~ 1)
+const float UI_VOLUME = 0.7f;         // 클릭 / 컴퓨터 / 카메라 / 치료 효과음 크기 (0 ~ 1)
 const float SIREN_VOLUME = 0.5f;      // 셔터를 내렸을 때 사이렌 크기 (0 ~ 1)
 const float SIREN_LOOP_SECONDS = 2.0f; // 사이렌 파일의 앞 2초만 반복
 const int WRONG_REJECT_PENALTY = 30;   // 정상 손님을 내쫓았을 때 정신력 감소
@@ -91,6 +92,9 @@ Coffee coffee;
 Items items;
 Photo photo;
 Paperwork paperwork;
+// 상호작용 효과음 (main 안에서 만들고 여기에 연결한다. 오디오 장치보다 먼저 정리되도록 전역 객체로 두지 않는다)
+struct UiSounds { Sfx click, computer, camera, heal; };
+UiSounds* uiSounds = nullptr;
 Day day;
 int winW = 1280, winH = 720;
 bool firstMouse = true;
@@ -147,10 +151,17 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
         // 사진이 떠 있으면 먼저 닫는다
         // 그 외에는 바라보는 대상에 따라 : 카메라 → 파일 철 → 컴퓨터(서류 출력) → 프린터 서류 → 창 앞 손님(병실로 보내기)
         //   → 셔터 버튼 → 누운 환자(치료) → 커피 → 선반 아이템 → 문 순서로 확인
+    {
+        // 효과음 : 컴퓨터 → 컴퓨터 클릭, 카메라 → 셔터 소리, 치료 완료 → 치료 소리, 그 밖의 상호작용 → 클릭
+        Sfx UiSounds::* sound = &UiSounds::click;
+        int treatedBefore = hasCharacter ? character.TreatedCount() : 0;
         if (photo.IsShowing()) photo.Close();
-        else if (photo.CameraInReach(camera)) photo.Take(character);
+        else if (photo.CameraInReach(camera)) {
+            if (photo.Take(character)) sound = &UiSounds::camera;
+        }
         else if (photo.FileInReach(camera)) photo.ShowId(character);
         else if (hasCharacter && paperwork.ComputerInReach(camera)) {
+            sound = &UiSounds::computer;
             if (!character.IdSubmitted()) std::cout << "[서류] 신분증을 낸 손님이 없습니다\n";
             else paperwork.StartPrint(character.Index(), character.DocumentGarbled());
         }
@@ -181,12 +192,17 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
                 }
             }
         }
-        else if (hasCharacter && character.TryDiagnose(camera)) {}
-        else if (hasCharacter && character.TryTreat(camera, items)) {}
+        else if (hasCharacter && character.TryDiagnose(camera)) sound = &UiSounds::computer;
+        else if (hasCharacter && character.TryTreat(camera, items)) {
+            if (character.TreatedCount() > treatedBefore) sound = &UiSounds::heal;
+        }
         else if (coffee.TryDrink(camera, sanity)) {}
         else if (items.TryPickUp(camera)) {}
-        else doors.Toggle(camera);
+        else if (doors.Aimed(camera) >= 0) doors.Toggle(camera);
+        else sound = nullptr;                   // 아무것도 바라보지 않으면 소리 없음
+        if (sound && uiSounds) (uiSounds->*sound).Play();
         break;
+    }
     case GLFW_KEY_F:      camera.ToggleFlyMode(); break;
     case GLFW_KEY_P:      screenshotRequested = true; break;
     }
@@ -337,6 +353,14 @@ int main(int argc, char** argv) {
     if (autoShot.empty()) loadingSound.Load(Sfx::COMPUTER_LOADING, LOADING_VOLUME);
     Sfx siren;
     if (autoShot.empty()) siren.Load(Sfx::SIREN, SIREN_VOLUME, true, SIREN_LOOP_SECONDS);
+    UiSounds ui;
+    if (autoShot.empty()) {
+        ui.click.Load(Sfx::CLICK, UI_VOLUME);
+        ui.computer.Load(Sfx::COMPUTER_CLICK, UI_VOLUME);
+        ui.camera.Load(Sfx::CAMERA_CLICK, UI_VOLUME);
+        ui.heal.Load(Sfx::HEAL, UI_VOLUME);
+    }
+    uiSounds = &ui;
     day.Start(autoShot.empty());    // 확인용 스크린샷은 Day 1 화면 없이 바로 찍는다
 
     glEnable(GL_DEPTH_TEST);
@@ -368,9 +392,9 @@ int main(int argc, char** argv) {
         doors.Update(dt, model, world, camera);
         // 셔터가 내려가 있는 동안은 다음 손님이 오지 않는다 (플레이어가 버튼으로 다시 올린다)
         if (hasCharacter && character.Update(dt, doors, shutter.IsUp())) paperwork.Reset();
-        // 사이렌 : 셔터가 내려가 있는 동안 반복
-        if (shutter.IsDown() && !siren.Playing()) siren.Play();
-        if (!shutter.IsDown() && siren.Playing()) siren.Stop();
+        // 사이렌 : 셔터가 내려가 있는 동안 반복. 그동안 배경음악은 멈춰 둔다
+        if (shutter.IsDown() && !siren.Playing()) { siren.Play(); bgm.SetPaused(true); }
+        if (!shutter.IsDown() && siren.Playing()) { siren.Stop(); bgm.SetPaused(false); }
         paperwork.Update(dt);
         {
             bool loading = paperwork.Loading() || (hasCharacter && character.Diagnosing());
