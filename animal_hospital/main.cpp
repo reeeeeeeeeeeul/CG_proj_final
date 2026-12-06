@@ -347,6 +347,8 @@ int main(int argc, char** argv) {
     Hud hud;
     if (!hud.Create()) return -1;
     OfficeMonitor monitor;
+    HowToBoard board;          // 사무실 화이트보드의 게임 방법
+    board.Create();
     monitor.Create();
     paperwork.Create();
     // 배경음악 : 아직 타이틀 화면이 없으므로 게임 기본 곡을 바로 반복 재생 (확인용 스크린샷 실행은 조용히)
@@ -466,6 +468,7 @@ int main(int argc, char** argv) {
             monitor.SetText(remaining > 0 ? L"환자수 : " + std::to_wstring(remaining) : std::wstring(L"모두 치료하세요."));
         }
         monitor.Draw(shader);
+        board.Draw(shader);
         if (hasCharacter) photo.DrawIdCard(shader, character);
         paperwork.Draw(shader, camera);
         glEnable(GL_BLEND);

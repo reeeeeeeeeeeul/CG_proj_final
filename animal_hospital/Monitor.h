@@ -17,3 +17,13 @@ private:
     GLuint vao_ = 0, vbo_ = 0, tex_ = 0;
     std::wstring text_;
 };
+
+// 사무실 화이트보드 ("Cube.001" 의 흰 면) : 마커 손글씨로 쓴 게임 방법 (resorce/howto_board.png)
+class HowToBoard {
+public:
+    void Create();
+    void Draw(const Shader& shader) const;
+
+private:
+    GLuint vao_ = 0, vbo_ = 0, tex_ = 0;
+};
