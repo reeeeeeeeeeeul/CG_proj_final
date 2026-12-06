@@ -19,6 +19,13 @@ void Day::Start(bool intro) {
     time_ = 0.0f;
 }
 
+void Day::Jump(int n) {
+    day_ = std::min(std::max(n, 1), LAST);
+    phase_ = Phase::Hold;
+    time_ = 0.0f;
+    std::cout << "[테스트] Day " << day_ << " 로 이동\n";
+}
+
 bool Day::Update(float dt, bool dayOver) {
     time_ += dt;
     switch (phase_) {

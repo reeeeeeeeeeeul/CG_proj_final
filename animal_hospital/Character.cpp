@@ -167,7 +167,8 @@ void Character::Spawn() {
     int n;
     do n = rand() % CHARACTER_COUNT; while (n == guest_.model && CHARACTER_COUNT > 1);
     // 1/6 확률로 미믹. 정상 환자는 사진도 신분증도 서류도 정상이다
-    mimic_ = rand() % MIMIC_CHANCE == 0;
+    mimic_ = forceMimic_ || rand() % MIMIC_CHANCE == 0;
+    forceMimic_ = false;
     photoMimic_ = false;
     idCard_ = 0;
     docGarbled_ = false;
@@ -307,7 +308,7 @@ bool Character::Admit() {
 }
 
 // 받은 환자 = 병실에 들어간 환자 + 돌려보낸(또는 사라진) 미믹
-int Character::Handled() const { return (int)patients_.size() + mimicsHandled_; }
+int Character::Handled() const { return (int)patients_.size() + mimicsHandled_ + skipped_; }
 bool Character::WardsFull() const { return Handled() >= WARD_COUNT; }
 int Character::RemainingPatients() const { return WARD_COUNT - Handled(); }
 
@@ -552,10 +553,19 @@ bool Character::AllTreated() const {
     return true;
 }
 
+void Character::SkipGuest() {
+    // 들어오는 중이거나 창 앞에 있는 손님을 넘기면 받은 환자 한 명으로 친다 (남은 환자 수가 준다)
+    if (state_ == State::Entering || state_ == State::Waiting) ++skipped_;
+    std::cout << "[테스트] 손님 넘기기 (남은 환자 " << RemainingPatients() << ")\n";
+    if (WardsFull()) { state_ = State::Gone; return; }   // 오늘 받을 환자를 다 받았으면 더 오지 않는다
+    Spawn();
+}
+
 void Character::NewDay() {
     patients_.clear();
     effects_.clear();
     mimicsHandled_ = 0;
+    skipped_ = 0;
     state_ = State::Gone;       // 잠시 뒤 첫 손님이 정문에 선다
     goneTime_ = 0.0f;
 }

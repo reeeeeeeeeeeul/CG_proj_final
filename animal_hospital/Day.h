@@ -14,6 +14,8 @@ public:
     void Start(bool intro);
     // dayOver : 오늘 할 일을 다 했는지. 화면이 완전히 검어져서 다음 날로 초기화할 프레임에 true
     bool Update(float dt, bool dayOver);
+    // 테스트용 : 바로 Day n 으로 넘어간다 (검은 화면에 Day n 메모지부터)
+    void Jump(int n);
 
     int Number() const { return day_; }
     float Darkness() const;         // 화면을 덮는 검은색 (0 ~ 1)

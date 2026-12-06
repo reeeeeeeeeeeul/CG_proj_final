@@ -264,6 +264,27 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
         if (sound && uiSounds) (uiSounds->*sound).Play();
         break;
     }
+    // 테스트용 명령 (숫자 키 / 숫자 패드)
+    //   1 2 3 : 그날로 바로 넘어가기   4 : 정신력 -10   5 : 다음 손님을 미믹으로   6 : 지금 손님 넘기기
+    case GLFW_KEY_1: case GLFW_KEY_KP_1:
+    case GLFW_KEY_2: case GLFW_KEY_KP_2:
+    case GLFW_KEY_3: case GLFW_KEY_KP_3:
+        if (gameOverTime >= 0.0f) break;
+        day.Jump(key >= GLFW_KEY_KP_0 ? key - GLFW_KEY_KP_0 : key - GLFW_KEY_0);
+        StartNewDay();
+        break;
+    case GLFW_KEY_4: case GLFW_KEY_KP_4:
+        if (gameOverTime < 0.0f) sanity.Damage(10);
+        break;
+    case GLFW_KEY_5: case GLFW_KEY_KP_5:
+        if (hasCharacter) { character.ForceNextMimic(); std::cout << "[테스트] 다음 손님은 미믹\n"; }
+        break;
+    case GLFW_KEY_6: case GLFW_KEY_KP_6:
+        if (gameOverTime >= 0.0f || day.Busy() || !hasCharacter) break;
+        character.SkipGuest();
+        paperwork.Reset();      // 넘긴 손님의 서류와 사진은 버린다
+        photo.Close();
+        break;
     case GLFW_KEY_F:      camera.ToggleFlyMode(); break;
     case GLFW_KEY_P:      screenshotRequested = true; break;
     }

@@ -41,10 +41,14 @@ public:
     bool AllTreated() const;
     int TreatedCount() const;           // 치료를 마친 환자 수
     bool Diagnosing() const;            // 침대 옆 컴퓨터 중 하나라도 진단 로딩바가 차는 중인지
-    // 아직 받아야 할 환자 수 (4 - 병실에 들어간 환자 - 미믹)
+    // 아직 받아야 할 환자 수 (4 - 병실에 들어간 환자 - 미믹 - 넘긴 손님)
     int RemainingPatients() const;
     // 다음 날 : 환자와 손님을 모두 비우고 처음부터 다시 받는다
     void NewDay();
+
+    // 테스트용 명령
+    void ForceNextMimic() { forceMimic_ = true; }   // 다음에 들어오는 손님을 미믹으로
+    void SkipGuest();                               // 지금 손님을 없애고 바로 다음 손님을 부른다 (받은 환자 한 명으로 친다)
 
     // 밖으로 나가게 한다. 이미 나가는 중이거나 아무도 없으면 false
     bool Leave();
@@ -99,7 +103,7 @@ private:
         float diagnose = -1.0f;         // 컴퓨터 진단 진행 시간 (-1 = 시작 전, DIAGNOSE_TIME 이상 = 끝)
     };
 
-    int Handled() const;                // 오늘 받은 환자 수 (병실에 들어간 환자 + 미믹)
+    int Handled() const;                // 오늘 받은 환자 수 (병실에 들어간 환자 + 미믹 + 넘긴 손님)
     bool WardsFull() const;             // 오늘 받을 환자 4명을 모두 받았는지 (미믹 포함)
     void Spawn();                       // 무작위 손님을 정문에 세운다
     // 한 프레임 걷는다. turn 이면 가는 방향으로 몸을 돌린다. 마지막 지점에 닿으면 true
@@ -114,7 +118,9 @@ private:
     int idCard_ = 0;                    // 미믹 단서 2 : 신분증 사진이 미믹 (1)
     bool docGarbled_ = false;           // 미믹 단서 3 : 서류의 이름이 깨짐
     float goneTime_ = 0.0f;             // 나간 뒤 지난 시간
+    bool forceMimic_ = false;           // 다음 손님을 미믹으로 (테스트용)
     int mimicsHandled_ = 0;             // 오늘 돌려보내거나 사라진 미믹 수 (환자 수에 넣는다)
+    int skipped_ = 0;                   // 오늘 넘긴 손님 수 (테스트용, 환자 수에 넣는다)
     float waitTime_ = 0.0f;             // 창 앞에 선 뒤 지난 시간 (신분증 제출)
     std::vector<Patient> patients_;     // 병실에 들어간 (들어가는 중인) 환자들
     GLuint screenVao_ = 0, screenVbo_ = 0;  // 모니터 화면용 가운데 원점 사각형
