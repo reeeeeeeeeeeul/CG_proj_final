@@ -105,6 +105,20 @@ float gameOverTime = -1.0f;            // 게임 오버 뒤 지난 시간 (-1 = 
 bool restartRequested = false;
 const float GAME_OVER_FADE = 2.0f;     // 화면이 다 덮이기까지 (초)
 const float GAME_OVER_HINT = 2.5f;     // 이 시간이 지나야 다시 하기 안내가 뜨고 R 을 받는다
+// 화면 : 타이틀 → 게임 → (Day 3 까지 끝내면) 게임 클리어. 타이틀 / 클리어 화면에서는 마우스 커서로 버튼을 누른다
+enum class GameScreen { Title, Playing, Clear };
+GameScreen gameScreen = GameScreen::Title;
+float menuTime = 0.0f;                 // 지금 메뉴 화면이 뜬 뒤 지난 시간 (페이드 인)
+const float MENU_FADE = 0.8f;
+int menuSelected = 0;                  // 강조된 버튼 (마우스를 올리거나 ↑↓ 로 고른다)
+int menuPressed = -1;                  // 이번 프레임에 누른 버튼 (-1 = 없음). 메인 루프에서 처리한다
+float playTime = 0.0f;                 // 게임 시작부터 흐른 시간 (게임 클리어 화면에 보여 준다)
+GLFWwindow* mainWindow = nullptr;
+HudMenu CurrentMenu() {
+    if (gameScreen == GameScreen::Title) return HudMenu::Title;
+    if (gameScreen == GameScreen::Clear) return HudMenu::Clear;
+    return HudMenu::None;
+}
 int winW = 1280, winH = 720;
 bool firstMouse = true;
 double lastX = 0, lastY = 0;
@@ -113,7 +127,7 @@ bool screenshotRequested = false;
 // E 표시 : 손이 닿는 거리 안의 상호작용 대상(KeyCallback 의 E 처리와 같은 대상들)을 화면 좌표로 옮긴다
 std::vector<HudPrompt> InteractPrompts(const glm::mat4& viewProjection) {
     std::vector<HudPrompt> screen;
-    if (day.Busy() || photo.IsShowing() || gameOverTime >= 0.0f) return screen;
+    if (day.Busy() || photo.IsShowing() || gameOverTime >= 0.0f || gameScreen != GameScreen::Playing) return screen;
     std::vector<Prompt> world;
     photo.AddPrompts(camera, world);
     if (hasCharacter) character.AddPrompts(camera, paperwork.Holding(), world);
@@ -148,11 +162,46 @@ void StartNewDay() {
     if (camera.flyMode) camera.ToggleFlyMode();             // 비행 모드였으면 걷기로 되돌린다
 }
 
+// 화면을 바꾼다. 메뉴 화면에서는 마우스 커서를 보이고, 게임으로 돌아가면 다시 숨긴다 (시점이 튀지 않게)
+void SetScreen(GameScreen screen) {
+    gameScreen = screen;
+    menuTime = 0.0f;
+    menuSelected = 0;
+    menuPressed = -1;
+    bool menu = screen != GameScreen::Playing;
+    if (mainWindow) glfwSetInputMode(mainWindow, GLFW_CURSOR, menu ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_DISABLED);
+    firstMouse = true;
+}
+
+// 커서 위치(창 좌표, 왼쪽 위 원점) → 그 위에 있는 메뉴 버튼 (없으면 -1)
+int MenuButtonAt(GLFWwindow* window, double x, double y) {
+    int ww = 1, wh = 1;
+    glfwGetWindowSize(window, &ww, &wh);
+    float px = (float)x * winW / std::max(ww, 1);
+    float py = winH - (float)y * winH / std::max(wh, 1);     // HUD 는 왼쪽 아래 원점
+    HudMenu menu = CurrentMenu();
+    for (int i = 0; i < Hud::MenuButtonCount(menu); ++i) {
+        glm::vec4 r = Hud::MenuButton(menu, i, winW, winH);
+        if (px >= r.x && px <= r.x + r.z && py >= r.y && py <= r.y + r.w) return i;
+    }
+    return -1;
+}
+
 // ---------------------------------------------------------------------
 //  콜백
 // ---------------------------------------------------------------------
 void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     if (action != GLFW_PRESS) return;
+    // 메뉴 화면 : ↑↓ (W S) 로 고르고 Enter (Space, E) 로 누른다
+    if (gameScreen != GameScreen::Playing) {
+        int count = Hud::MenuButtonCount(CurrentMenu());
+        if (key == GLFW_KEY_ESCAPE) glfwSetWindowShouldClose(window, GLFW_TRUE);
+        else if (key == GLFW_KEY_UP || key == GLFW_KEY_W) menuSelected = (menuSelected + count - 1) % count;
+        else if (key == GLFW_KEY_DOWN || key == GLFW_KEY_S) menuSelected = (menuSelected + 1) % count;
+        else if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER || key == GLFW_KEY_SPACE || key == GLFW_KEY_E)
+            menuPressed = menuSelected;
+        return;
+    }
     switch (key) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
     case GLFW_KEY_R:
@@ -220,11 +269,25 @@ void KeyCallback(GLFWwindow* window, int key, int, int action, int) {
     }
 }
 
-void CursorPosCallback(GLFWwindow*, double x, double y) {
+void CursorPosCallback(GLFWwindow* window, double x, double y) {
+    // 메뉴 화면 : 시점은 그대로 두고, 커서가 올라간 버튼을 강조한다
+    if (gameScreen != GameScreen::Playing) {
+        int hovered = MenuButtonAt(window, x, y);
+        if (hovered >= 0) menuSelected = hovered;
+        return;
+    }
     if (firstMouse) { lastX = x; lastY = y; firstMouse = false; }
     camera.OnMouseMove((float)(x - lastX), (float)(lastY - y));
     lastX = x;
     lastY = y;
+}
+
+void MouseButtonCallback(GLFWwindow* window, int button, int action, int) {
+    if (gameScreen == GameScreen::Playing || button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) return;
+    double x, y;
+    glfwGetCursorPos(window, &x, &y);
+    int clicked = MenuButtonAt(window, x, y);
+    if (clicked >= 0) menuPressed = clicked;
 }
 
 void ScrollCallback(GLFWwindow*, double, double yoff) {
@@ -302,6 +365,8 @@ int main(int argc, char** argv) {
     glfwSetKeyCallback(window, KeyCallback);
     if (autoShot.empty()) glfwSetCursorPosCallback(window, CursorPosCallback);
     glfwSetScrollCallback(window, ScrollCallback);
+    glfwSetMouseButtonCallback(window, MouseButtonCallback);
+    mainWindow = window;
     glfwSetFramebufferSizeCallback(window, FramebufferSizeCallback);
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
     if (glfwRawMouseMotionSupported()) glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
@@ -359,9 +424,9 @@ int main(int argc, char** argv) {
     board.Create();
     monitor.Create();
     paperwork.Create();
-    // 배경음악 : 아직 타이틀 화면이 없으므로 게임 기본 곡을 바로 반복 재생 (확인용 스크린샷 실행은 조용히)
+    // 배경음악 : 타이틀 화면의 곡부터 (확인용 스크린샷 실행은 조용히)
     Bgm bgm;
-    if (autoShot.empty()) bgm.Play(Bgm::GAME);
+    if (autoShot.empty()) bgm.Play(Bgm::TITLE);
     // 컴퓨터 로딩음 : 서류 출력 / 진단 로딩바가 차는 동안만 튼다
     Sfx loadingSound;
     if (autoShot.empty()) loadingSound.Load(Sfx::COMPUTER_LOADING, LOADING_VOLUME);
@@ -388,7 +453,9 @@ int main(int argc, char** argv) {
         ui.door.Load(Sfx::DOOR_OPEN, UI_VOLUME);
     }
     uiSounds = &ui;
-    day.Start(autoShot.empty());    // 확인용 스크린샷은 Day 1 화면 없이 바로 찍는다
+    // 타이틀 화면부터 시작한다 (확인용 스크린샷은 타이틀 없이 바로 게임 화면을 찍는다)
+    day.Start(false);
+    SetScreen(autoShot.empty() ? GameScreen::Title : GameScreen::Playing);
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_MULTISAMPLE);
@@ -426,7 +493,30 @@ int main(int argc, char** argv) {
         }
         bool gameOver = gameOverTime >= 0.0f;
         if (gameOver) gameOverTime += dt;
-        // R : Day 1 부터 처음 상태로 다시
+
+        // 메뉴 버튼 : 타이틀 (게임 시작 / 게임 종료), 게임 클리어 (타이틀로 / 다시 시작 / 게임 종료)
+        if (menuPressed >= 0) {
+            int pressed = menuPressed;
+            menuPressed = -1;
+            ui.click.Play();
+            bool start = gameScreen == GameScreen::Title ? pressed == 0 : pressed == 1;
+            bool toTitle = gameScreen == GameScreen::Clear && pressed == 0;
+            if (start) restartRequested = true;
+            else if (toTitle) {
+                // 타이틀로 : 게임을 처음 상태로 되돌려 두고 타이틀 곡을 튼다
+                gameOverTime = -1.0f;
+                gameOver = false;
+                sanity.Reset();
+                day.Start(false);
+                StartNewDay();
+                bgm.Stop();
+                bgm.Play(Bgm::TITLE);
+                SetScreen(GameScreen::Title);
+            }
+            else glfwSetWindowShouldClose(window, GLFW_TRUE);      // 게임 종료
+        }
+
+        // R (게임 오버) / 게임 시작 / 다시 시작하기 : Day 1 부터 처음 상태로 다시
         if (restartRequested) {
             restartRequested = false;
             gameOverTime = -1.0f;
@@ -434,12 +524,31 @@ int main(int argc, char** argv) {
             sanity.Reset();
             day.Start(true);
             StartNewDay();
+            playTime = 0.0f;
             bgm.Stop();
             bgm.Play(Bgm::GAME);    // 배경음악도 처음부터
+            SetScreen(GameScreen::Playing);
         }
 
-        if (!gameOver && day.Update(dt, hasCharacter && character.AllTreated())) StartNewDay();
-        if (!day.Busy() && !gameOver) camera.Update(window, dt, &world);     // 화면이 바뀌는 중이나 게임 오버면 움직이지 않는다
+        // 메뉴 화면(타이틀 / 게임 클리어)이나 게임 오버면 게임 속 시간이 멈춘다
+        bool paused = gameOver || gameScreen != GameScreen::Playing;
+        if (gameScreen != GameScreen::Playing) menuTime += dt;
+        if (!paused) playTime += dt;
+
+        if (!paused && day.Update(dt, hasCharacter && character.AllTreated())) StartNewDay();
+        // Day 3 까지 무사히 끝냈다 : 게임 클리어 화면 (플레이 타임과 버튼)
+        if (gameScreen == GameScreen::Playing && day.Done()) {
+            siren.Stop();
+            loadingSound.Stop();
+            printerSound.Stop();
+            photo.Close();
+            bgm.Stop();
+            bgm.Play(Bgm::TITLE);
+            std::cout << "[게임 클리어] 플레이 타임 " << (int)playTime / 60 << "분 " << (int)playTime % 60 << "초\n";
+            SetScreen(GameScreen::Clear);
+            paused = true;
+        }
+        if (!day.Busy() && !paused) camera.Update(window, dt, &world);     // 화면이 바뀌는 중이나 게임 오버면 움직이지 않는다
         for (int s = camera.TakeSteps(); s > 0; --s) {
             footsteps[nextFootstep].Play();
             // 다음 발소리는 방금과 다른 것 중에서 무작위로
@@ -447,12 +556,12 @@ int main(int argc, char** argv) {
         }
         doors.Update(dt, model, world, camera);
         // 셔터가 내려가 있는 동안은 다음 손님이 오지 않는다 (플레이어가 버튼으로 다시 올린다)
-        if (!gameOver && hasCharacter && character.Update(dt, doors, shutter.IsUp())) paperwork.Reset();
+        if (!paused && hasCharacter && character.Update(dt, doors, shutter.IsUp())) paperwork.Reset();
         // 사이렌 : 셔터가 내려가 있는 동안 반복. 그동안 배경음악은 멈춰 둔다
-        if (!gameOver && shutter.IsDown() && !siren.Playing()) { siren.Play(); bgm.SetPaused(true); }
-        if (!gameOver && !shutter.IsDown() && siren.Playing()) { siren.Stop(); bgm.SetPaused(false); }
-        if (!gameOver) paperwork.Update(dt);
-        if (!gameOver) {
+        if (!paused && shutter.IsDown() && !siren.Playing()) { siren.Play(); bgm.SetPaused(true); }
+        if (!paused && !shutter.IsDown() && siren.Playing()) { siren.Stop(); bgm.SetPaused(false); }
+        if (!paused) paperwork.Update(dt);
+        if (!paused) {
             bool loading = paperwork.Loading() || (hasCharacter && character.Diagnosing());
             if (loading && !loadingSound.Playing()) loadingSound.Play();
             if (!loading && loadingSound.Playing()) loadingSound.Stop();
@@ -471,7 +580,7 @@ int main(int argc, char** argv) {
         bool idReady = hasCharacter && character.IdSubmitted();
         photo.SetIdReady(idReady);
         shutter.Update(dt);
-        if (!day.Busy() && !gameOver) sanity.Update(dt);
+        if (!day.Busy() && !paused) sanity.Update(dt);
 
         outline.Begin(winW, winH, NIGHT_SKY);     // 정문 밖은 밤
 
@@ -526,6 +635,10 @@ int main(int argc, char** argv) {
             info.gameOver = glm::clamp(gameOverTime / GAME_OVER_FADE, 0.0f, 1.0f);
             info.gameOverHint = glm::clamp((gameOverTime - GAME_OVER_HINT) / 0.6f, 0.0f, 1.0f);
         }
+        info.menu = CurrentMenu();
+        info.menuFade = gameScreen == GameScreen::Title ? 1.0f : glm::clamp(menuTime / MENU_FADE, 0.0f, 1.0f);
+        info.selected = menuSelected;
+        info.playTime = playTime;
         hud.Draw(winW, winH, info);
 
         ++frame;

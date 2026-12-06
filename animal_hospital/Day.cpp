@@ -29,13 +29,19 @@ bool Day::Update(float dt, bool dayOver) {
         if (time_ >= FADE_IN) { phase_ = Phase::Playing; time_ = 0.0f; }
         break;
     case Phase::Playing:
-        if (dayOver && day_ < LAST) { phase_ = Phase::Waiting; time_ = 0.0f; }
+        if (dayOver) { phase_ = Phase::Waiting; time_ = 0.0f; }
         break;
     case Phase::Waiting:
         if (time_ >= WAIT_TIME) { phase_ = Phase::FadeOut; time_ = 0.0f; }
         break;
     case Phase::FadeOut:
         if (time_ >= FADE_OUT) {
+            if (day_ >= LAST) {             // 마지막 날이 끝났다 : 게임 클리어
+                phase_ = Phase::Done;
+                time_ = 0.0f;
+                std::cout << "[하루] Day " << day_ << " 까지 모두 끝났습니다\n";
+                return false;
+            }
             ++day_;
             phase_ = Phase::Hold;
             time_ = 0.0f;
@@ -50,6 +56,7 @@ bool Day::Update(float dt, bool dayOver) {
 float Day::Darkness() const {
     switch (phase_) {
     case Phase::Hold:    return 1.0f;
+    case Phase::Done:    return 1.0f;
     case Phase::FadeIn:  return 1.0f - Smooth(time_ / FADE_IN);
     case Phase::FadeOut: return Smooth(time_ / FADE_OUT);
     default:             return 0.0f;
@@ -63,5 +70,5 @@ float Day::Note() const {
 }
 
 bool Day::Busy() const {
-    return phase_ == Phase::Hold || phase_ == Phase::FadeIn || phase_ == Phase::FadeOut;
+    return phase_ == Phase::Hold || phase_ == Phase::FadeIn || phase_ == Phase::FadeOut || phase_ == Phase::Done;
 }

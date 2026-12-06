@@ -3,6 +3,7 @@
 #include <string>
 #include <iostream>
 #include <algorithm>
+#include <cwchar>
 
 // ui.png 안의 그림 위치 (x, y, 폭, 높이), 그림 왼쪽 위 기준 픽셀
 static const glm::ivec4 UI_KEY(230, 170, 396, 399);         // E 키
@@ -30,6 +31,17 @@ static const float POPUP_FADE = 0.6f;      // 마지막 이 시간 동안 서서
 static const int GAME_OVER_FONT = 150, GAME_OVER_SUB_FONT = 44, GAME_OVER_HINT_FONT = 34;
 static const glm::vec3 GAME_OVER_RED(0.85f, 0.06f, 0.05f);
 static const glm::vec3 GAME_OVER_BG(0.10f, 0.0f, 0.0f);   // 화면을 덮는 아주 어두운 빨강
+
+// 메뉴 화면 (타이틀 / 게임 클리어)
+static const int MENU_TITLE_FONT = 130, MENU_SUB_FONT = 40, MENU_BUTTON_FONT = 38, PLAY_TIME_FONT = 50;
+static const glm::vec3 TITLE_COLOR(0.95f, 0.95f, 0.92f);
+static const glm::vec3 CLEAR_COLOR(1.0f, 0.82f, 0.28f);     // 게임 클리어 글자 (시계 테두리와 같은 금색)
+static const glm::vec3 BUTTON_COLOR(0.14f, 0.14f, 0.17f);
+static const glm::vec3 BUTTON_HOVER(0.85f, 0.62f, 0.16f);
+static const float BUTTON_W = 480.0f, BUTTON_H = 76.0f, BUTTON_GAP = 22.0f, BUTTON_BORDER = 4.0f;   // 1080p 기준
+static const float CLOCK_SIZE = 96.0f;
+static const wchar_t* TITLE_BUTTONS[] = { L"게임 시작", L"게임 종료" };
+static const wchar_t* CLEAR_BUTTONS[] = { L"타이틀로 돌아가기", L"다시 시작하기", L"게임 종료" };
 
 bool Hud::Create() {
     if (!shader_.Load(FindAsset("shader/hud.vert"), FindAsset("shader/hud.frag"))) return false;
@@ -67,6 +79,24 @@ bool Hud::Create() {
                   (OUTLINE + 2) * TEXT_SUPERSAMPLE);
     MakeTextImage(gameOverHint_, L"R : 처음부터 다시      ESC : 종료", GAME_OVER_HINT_FONT * TEXT_SUPERSAMPLE,
                   (OUTLINE + 2) * TEXT_SUPERSAMPLE);
+
+    // 메뉴 화면 글자와 시계 그림
+    const int pad = (OUTLINE + 2) * TEXT_SUPERSAMPLE;
+    MakeTextImage(titleName_, L"ANIMAL HOSPITAL", MENU_TITLE_FONT * TEXT_SUPERSAMPLE, pad);
+    MakeTextImage(titleSub_, L"밤의 동물 병원에서 미믹을 가려내고 3일을 버텨라", MENU_SUB_FONT * TEXT_SUPERSAMPLE, pad);
+    MakeTextImage(clearTitle_, L"GAME CLEAR", MENU_TITLE_FONT * TEXT_SUPERSAMPLE, pad);
+    MakeTextImage(clearSub_, L"3일 동안 무사히 병원을 지켜냈습니다!", MENU_SUB_FONT * TEXT_SUPERSAMPLE, pad);
+    for (const wchar_t* label : TITLE_BUTTONS) {
+        titleButtons_.emplace_back();
+        MakeTextImage(titleButtons_.back(), label, MENU_BUTTON_FONT * TEXT_SUPERSAMPLE, pad);
+    }
+    for (const wchar_t* label : CLEAR_BUTTONS) {
+        clearButtons_.emplace_back();
+        MakeTextImage(clearButtons_.back(), label, MENU_BUTTON_FONT * TEXT_SUPERSAMPLE, pad);
+    }
+    std::string clock = FindAsset("resorce/clock.png");
+    if (!clock.empty()) clock_ = LoadTexture(clock);
+    if (!clock_) std::cerr << "[HUD] resorce/clock.png 를 불러올 수 없습니다\n";
     return true;
 }
 
@@ -107,6 +137,67 @@ void Hud::DayNote(float cx, float cy, float noteW, int day, float opacity) {
     Rect(cx - dayW * 0.5f, cy - dayH * 0.5f, dayW, dayH, glm::vec3(1.0f), days_[d], opacity);
 }
 
+int Hud::MenuButtonCount(HudMenu menu) {
+    if (menu == HudMenu::Title) return 2;
+    if (menu == HudMenu::Clear) return 3;
+    return 0;
+}
+
+glm::vec4 Hud::MenuButton(HudMenu menu, int index, int width, int height) {
+    // 화면 가운데 세로로 쌓는다. 첫 버튼의 가운데 높이 : 타이틀은 화면의 40%, 게임 클리어는 36%
+    float s = height / 1080.0f;
+    float w = BUTTON_W * s, h = BUTTON_H * s;
+    float firstY = height * (menu == HudMenu::Title ? 0.40f : 0.36f);
+    float cy = firstY - index * (h + BUTTON_GAP * s);
+    return glm::vec4(width * 0.5f - w * 0.5f, cy - h * 0.5f, w, h);
+}
+
+void Hud::DrawMenu(int width, int height, const HudInfo& info) {
+    float s = height / 1080.0f;
+    float textScale = s / TEXT_SUPERSAMPLE;
+    float a = info.menuFade;
+    bool title = info.menu == HudMenu::Title;
+
+    // 배경 : 타이틀은 병원 장면을 어둡게 비치게, 게임 클리어는 (이미 검은 화면 위에) 거의 검게
+    Rect(0, 0, (float)width, (float)height, BLACK, 0, (title ? 0.62f : 0.9f) * a);
+
+    // 제목과 설명
+    const TextImage& head = title ? titleName_ : clearTitle_;
+    const TextImage& sub = title ? titleSub_ : clearSub_;
+    float headY = height * (title ? 0.70f : 0.76f);
+    Text(head, width * 0.5f, headY, textScale, title ? TITLE_COLOR : CLEAR_COLOR, a);
+    Text(sub, width * 0.5f, headY - head.height * textScale * 0.5f - 36 * s, textScale, glm::vec3(0.85f), a);
+
+    // 게임 클리어 : 시계 그림 + 플레이 타임 (분:초, 1시간이 넘으면 시:분:초)
+    if (!title) {
+        int total = (int)info.playTime;
+        if (total != shownPlayTime_) {
+            shownPlayTime_ = total;
+            int hh = total / 3600, mm = total / 60 % 60, ss = total % 60;
+            wchar_t buf[64];
+            if (hh > 0) swprintf(buf, 64, L"플레이 타임  %d:%02d:%02d", hh, mm, ss);
+            else swprintf(buf, 64, L"플레이 타임  %02d:%02d", mm, ss);
+            MakeTextImage(playTime_, buf, PLAY_TIME_FONT * TEXT_SUPERSAMPLE, (OUTLINE + 2) * TEXT_SUPERSAMPLE);
+        }
+        float clockSize = CLOCK_SIZE * s, gap = 16 * s;
+        float textW = playTime_.width * textScale;
+        float rowW = clockSize + gap + textW;
+        float rowX = width * 0.5f - rowW * 0.5f, rowY = height * 0.52f;
+        if (clock_) Rect(rowX, rowY - clockSize * 0.5f, clockSize, clockSize, glm::vec3(1.0f), clock_, a);
+        Text(playTime_, rowX + clockSize + gap + textW * 0.5f, rowY, textScale, glm::vec3(1.0f), a);
+    }
+
+    // 버튼 : 검은 테두리 + 어두운 바탕 (고른 버튼은 금색), 가운데에 흰 글자
+    const std::vector<TextImage>& labels = title ? titleButtons_ : clearButtons_;
+    float border = BUTTON_BORDER * s;
+    for (int i = 0; i < MenuButtonCount(info.menu); ++i) {
+        glm::vec4 r = MenuButton(info.menu, i, width, height);
+        Rect(r.x - border, r.y - border, r.z + 2 * border, r.w + 2 * border, BLACK, 0, a);
+        Rect(r.x, r.y, r.z, r.w, i == info.selected ? BUTTON_HOVER : BUTTON_COLOR, 0, a);
+        Text(labels[i], r.x + r.z * 0.5f, r.y + r.w * 0.5f, textScale, glm::vec3(1.0f), a);
+    }
+}
+
 void Hud::Draw(int width, int height, const HudInfo& info) {
     // 화면 픽셀 좌표 그대로 쓰는 직각 투영 (왼쪽 아래가 (0, 0))
     projection_ = glm::ortho(0.0f, (float)width, 0.0f, (float)height, -1.0f, 1.0f);
@@ -125,6 +216,15 @@ void Hud::Draw(int width, int height, const HudInfo& info) {
     shader_.Use();
     shader_.SetInt("text", 0);
     glBindVertexArray(vao_);
+
+    // 메뉴 화면이면 평소 정보(정신력, 날짜, E 표시) 대신 메뉴만 그린다
+    if (info.menu != HudMenu::None) {
+        DrawMenu(width, height, info);
+        glBindVertexArray(0);
+        glDisable(GL_BLEND);
+        glEnable(GL_DEPTH_TEST);
+        return;
+    }
 
     // 사진 : 화면을 어둡게 덮고, 가운데에 화면 높이의 80% 크기 정사각형으로 띄운다 (사진 그림에 흰 테두리가 있다)
     if (info.photo) {
