@@ -30,7 +30,10 @@ glm::mat4 Camera::ViewMatrix() const {
 
 void Camera::UpdateHeadBob(float moved, float dt) {
     if (flyMode) moved = 0.0f;
-    bobPhase_ = std::fmod(bobPhase_ + moved / STRIDE * glm::pi<float>(), glm::two_pi<float>());
+    // 걸음 주기가 π 를 넘을 때마다 (머리가 가장 낮을 때) 한 발이 바닥에 닿는다
+    float before = bobPhase_ + moved / STRIDE * glm::pi<float>();
+    if (moved > 0.0f && std::floor(before / glm::pi<float>()) != std::floor(bobPhase_ / glm::pi<float>())) ++steps_;
+    bobPhase_ = std::fmod(before, glm::two_pi<float>());
     // 걷는 속도에 맞춰 세기를 부드럽게 바꾼다 (멈추면 서서히 가라앉는다)
     float target = dt > 0.0f ? glm::min(moved / dt / walkSpeed, 1.4f) : 0.0f;
     bobWeight_ += (target - bobWeight_) * glm::min(dt * 8.0f, 1.0f);

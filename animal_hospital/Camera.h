@@ -32,6 +32,8 @@ public:
     glm::mat4 ViewMatrix() const;
     glm::mat4 ProjectionMatrix(float aspect) const;
     bool BodyCollides(const glm::vec3& eye, const CollisionWorld& world) const;
+    // 지난번에 부른 뒤로 발이 바닥에 닿은 횟수를 돌려주고 비운다 (발소리용, 걸음 주기의 반마다 한 번)
+    int TakeSteps() { int n = steps_; steps_ = 0; return n; }
 
 private:
     void TryMove(const glm::vec3& delta, const CollisionWorld* world);
@@ -40,4 +42,5 @@ private:
     // 걸을 때 화면 흔들림 (위치는 그대로 두고 보이는 시점만 흔든다)
     float bobPhase_ = 0.0f;         // 걸음 주기 (2π = 왼발 + 오른발)
     float bobWeight_ = 0.0f;        // 흔들림 세기 (0 = 서 있음, 1 = 걷기, 달리면 더 크다)
+    int steps_ = 0;                 // 아직 소리를 내지 않은 발걸음 수
 };

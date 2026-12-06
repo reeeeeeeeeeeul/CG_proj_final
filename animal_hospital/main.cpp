@@ -85,6 +85,7 @@ const float LOADING_VOLUME = 0.6f;    // 컴퓨터 로딩음 크기 (0 ~ 1)
 const float UI_VOLUME = 0.7f;         // 클릭 / 컴퓨터 / 카메라 / 치료 효과음 크기 (0 ~ 1)
 const float PRINTER_START = 0.85f;    // printer.mp3 앞쪽 무음 길이 (초)
 const float DOOR_SOUND_DIST = 45.0f;  // 손님이 여는 문은 이 거리 안에 있을 때만 소리가 들린다
+const float FOOTSTEP_VOLUME = 0.45f;  // 발소리 크기 (0 ~ 1)
 const float SIREN_VOLUME = 0.5f;      // 셔터를 내렸을 때 사이렌 크기 (0 ~ 1)
 const float SIREN_LOOP_SECONDS = 2.0f; // 사이렌 파일의 앞 2초만 반복
 const int WRONG_REJECT_PENALTY = 30;   // 정상 손님을 내쫓았을 때 정신력 감소
@@ -357,6 +358,12 @@ int main(int argc, char** argv) {
     Sfx printerSound;
     if (autoShot.empty()) printerSound.Load(Sfx::PRINTER, UI_VOLUME);
     bool entranceWasOpening = false;
+    // 발소리 : 비슷하지만 조금씩 다른 4개를 돌아가며 (같은 소리가 반복되는 느낌을 줄인다)
+    Sfx footsteps[Sfx::FOOTSTEP_COUNT];
+    int nextFootstep = 0;
+    if (autoShot.empty())
+        for (int i = 0; i < Sfx::FOOTSTEP_COUNT; ++i)
+            footsteps[i].Load("sound/footstep" + std::to_string(i + 1) + ".wav", FOOTSTEP_VOLUME);
     Sfx siren;
     if (autoShot.empty()) siren.Load(Sfx::SIREN, SIREN_VOLUME, true, SIREN_LOOP_SECONDS);
     UiSounds ui;
@@ -396,6 +403,10 @@ int main(int argc, char** argv) {
 
         if (day.Update(dt, hasCharacter && character.AllTreated())) StartNewDay();
         if (!day.Busy()) camera.Update(window, dt, &world);     // 화면이 바뀌는 중에는 움직이지 않는다
+        for (int s = camera.TakeSteps(); s > 0; --s) {
+            footsteps[nextFootstep].Play();
+            nextFootstep = (nextFootstep + 1) % Sfx::FOOTSTEP_COUNT;
+        }
         doors.Update(dt, model, world, camera);
         // 셔터가 내려가 있는 동안은 다음 손님이 오지 않는다 (플레이어가 버튼으로 다시 올린다)
         if (hasCharacter && character.Update(dt, doors, shutter.IsUp())) paperwork.Reset();
