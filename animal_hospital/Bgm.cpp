@@ -21,8 +21,9 @@ static ma_engine* Engine() {
     return holder.ok ? &holder.engine : nullptr;
 }
 
-// 파일을 찾아 소리를 만든다. 긴 파일이므로 한 번에 다 풀지 않고 재생하면서 조금씩 읽는다 (STREAM)
-static ma_sound* LoadSound(const std::string& relPath) {
+// 파일을 찾아 소리를 만든다. stream 이면 한 번에 다 풀지 않고 재생하면서 조금씩 읽는다 (긴 곡),
+// 아니면 처음에 다 풀어 둔다 (반복 구간을 정할 때)
+static ma_sound* LoadSound(const std::string& relPath, bool stream = true) {
     ma_engine* engine = Engine();
     if (!engine) return nullptr;
     std::string path = FindAsset(relPath);
@@ -31,7 +32,7 @@ static ma_sound* LoadSound(const std::string& relPath) {
         return nullptr;
     }
     ma_sound* sound = new ma_sound;
-    if (ma_sound_init_from_file(engine, path.c_str(), MA_SOUND_FLAG_STREAM, nullptr, nullptr, sound) != MA_SUCCESS) {
+    if (ma_sound_init_from_file(engine, path.c_str(), stream ? MA_SOUND_FLAG_STREAM : MA_SOUND_FLAG_DECODE, nullptr, nullptr, sound) != MA_SUCCESS) {
         std::cerr << "[소리] 불러올 수 없습니다: " << path << "\n";
         delete sound;
         return nullptr;
@@ -76,12 +77,19 @@ void Bgm::SetVolume(float volume) {
 // ---------------------------------------------------------------------
 Sfx::~Sfx() { FreeSound(sound_); }
 
-bool Sfx::Load(const std::string& relPath, float volume, bool loop) {
+bool Sfx::Load(const std::string& relPath, float volume, bool loop, float loopSeconds) {
     FreeSound(sound_);
-    ma_sound* sound = LoadSound(relPath);
+    ma_sound* sound = LoadSound(relPath, loopSeconds <= 0.0f);
     if (!sound) return false;
     ma_sound_set_volume(sound, volume);
     ma_sound_set_looping(sound, loop ? MA_TRUE : MA_FALSE);
+    // 앞부분 loopSeconds 초만 반복 : 반복 구간을 0 ~ (초 x 샘플레이트) 프레임으로
+    if (loop && loopSeconds > 0.0f) {
+        ma_data_source* source = ma_sound_get_data_source(sound);
+        ma_uint32 rate = 0;
+        if (ma_data_source_get_data_format(source, nullptr, nullptr, &rate, nullptr, 0) == MA_SUCCESS && rate > 0)
+            ma_data_source_set_loop_point_in_pcm_frames(source, 0, (ma_uint64)(loopSeconds * rate));
+    }
     sound_ = sound;
     return true;
 }

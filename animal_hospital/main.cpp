@@ -83,6 +83,7 @@ Sanity sanity;
 const int MIMIC_PENALTY = 30;          // 미믹을 들이려 했을 때 정신력 감소
 const float LOADING_VOLUME = 0.6f;    // 컴퓨터 로딩음 크기 (0 ~ 1)
 const float SIREN_VOLUME = 0.5f;      // 셔터를 내렸을 때 사이렌 크기 (0 ~ 1)
+const float SIREN_LOOP_SECONDS = 2.0f; // 사이렌 파일의 앞 2초만 반복
 const int WRONG_REJECT_PENALTY = 30;   // 정상 손님을 내쫓았을 때 정신력 감소
 const float ENTRANCE_OPEN_DIST = 8.0f;  // 손님이 정문에서 이 거리 안이면 유리문을 연다
 const glm::vec3 NIGHT_SKY(0.015f, 0.02f, 0.045f);   // 건물 밖 (밤하늘)
@@ -335,7 +336,7 @@ int main(int argc, char** argv) {
     Sfx loadingSound;
     if (autoShot.empty()) loadingSound.Load(Sfx::COMPUTER_LOADING, LOADING_VOLUME);
     Sfx siren;
-    if (autoShot.empty()) siren.Load(Sfx::SIREN, SIREN_VOLUME, true);
+    if (autoShot.empty()) siren.Load(Sfx::SIREN, SIREN_VOLUME, true, SIREN_LOOP_SECONDS);
     day.Start(autoShot.empty());    // 확인용 스크린샷은 Day 1 화면 없이 바로 찍는다
 
     glEnable(GL_DEPTH_TEST);

@@ -32,7 +32,8 @@ public:
 
     ~Sfx();
     // 실패하면 false (그 뒤 Play 는 아무 일도 안 한다). loop 면 Stop 할 때까지 반복
-    bool Load(const std::string& relPath, float volume, bool loop = false);
+    // loopSeconds > 0 이면 앞부분 그 초만큼만 반복한다
+    bool Load(const std::string& relPath, float volume, bool loop = false, float loopSeconds = 0.0f);
     void Play();                        // 처음부터 재생
     void Stop();
     bool Playing() const;
